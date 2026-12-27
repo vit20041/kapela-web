@@ -242,7 +242,7 @@ const NASTROJE=[
 [/sopr.*sax/,'dreva','saxofon',-6.5,-.2,0,-6,.22],[/alt.*sax|sax.*alt/,'dreva','saxofon',-6,-.15,.1,-3,.22],[/bar.*sax|sax.*bar/,'dreva','saxofon',-5,.08,0,3,.2],[/sax/,'dreva','saxofon',-5.5,.02,.07,0,.22],
 [/baskrid|euph|eufon|baryton|bariton|tenor(?!.*(tromb|poz))/,'zeste','baskridlovka',-3.2,.1,-.1,0,.26],
 [/lesni|horn|(^|\s)roh/,'zeste','roh',-4,-.1,.08,0,.28],[/kridlov|flugel/,'zeste','baskridlovka',-3,.12,.1,-3,.24],[/trub|trump|kornet|cornet/,'zeste','trubka',-3,.18,.11,0,.24],
-[/tromb|pozoun|posaun/,'zeste','trombon',-2.5,.48,.07,0,.26],[/tuba|helik|sousa/,'zeste','tuba',.5,.22,.08,0,.13],
+[/tromb|pozoun|posaun/,'zeste','trombon',-2.5,.48,.07,0,.26],[/(^|\s)tub(?!ul)|helik|sousa/,'zeste','tuba',.5,.22,.08,0,.13],
 [/basova kyt|bass guit|kontrabas|double bass|baskyt|^bas/,'rytmika','basa',1,.05,0,0,.05],[/klav|piano|keyb/,'rytmika','klavir',-1,-.12,.1,0,.12],[/kyt|guit/,'rytmika','kytara',-3,.3,0,0,.1],
 [/zvonk|glock|bells|xylof/,'bici','zvonkohra',-18.5,-.2,0,0,.2]];
 function urci(p,seen){if(p.bici)return{sk:'bici',zv:'bici',db:/tambur|triang|ruc/i.test(bez(p.jm))?-2:0,pan:/souprav|bici|drum/.test(bez(p.jm))?0:-.2,z:.13,i:0,pos:0};
