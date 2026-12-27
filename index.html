@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="cs"><head><meta charset="utf-8"><title>Přehrávač kapely</title>
+<meta name="claude:search" content="Přehrávač partitur pro dechový orchestr: přehraje aranž ze vzorků skutečných nástrojů a dovolí měnit tempo, hlasitost každého nástroje, vypínat party, opakovat takty a otevřít vlastní soubor z MuseScore. Vypadá jako vínový mixážní pult s barevným notovým pásem. Practice player, mixer, play-along, stem mixer.">
+<meta name="robots" content="noindex"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1d0a12);--ink:light-dark(#2a0a17,#fdeef2);--tich:light-dark(#7b5a66,#c9a3b0);--cara:light-dark(#ecdde2,#43202d);--pult:light-dark(#9c1339,#6f0d2a);--pult2:light-dark(#7d0c2c,#520820);--zlato:#ffd23c;--dreva:light-dark(#0c7a83,#4fc4cc);--zeste:light-dark(#c2264f,#ff7d9c);--bici:light-dark(#5b4bb0,#a99bf5);--zpev:light-dark(#c05a00,#ffa65c);--rytmika:light-dark(#2f7a3a,#83d08d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 17px/1.4 "Barlow Semi Condensed","Arial Narrow",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,select,input{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--zlato);outline-offset:2px}[hidden]{display:none!important}
+.o{max-width:1080px;margin:auto;padding:0 16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{background:var(--pult);color:#fff}
+.vyber{display:flex;align-items:center;gap:8px;padding:12px 0 6px}
+.vyber select{flex:1;appearance:none;background:none;border:0;font-weight:700;font-size:clamp(25px,6.4vw,38px);line-height:1.1;height:52px;text-overflow:ellipsis;padding:0 30px 0 0;background:linear-gradient(45deg,transparent 50%,#fff 50%) right 13px center/8px 8px no-repeat,linear-gradient(-45deg,transparent 50%,#fff 50%) right 5px center/8px 8px no-repeat}
+.vyber option{color:#2a0a17;background:#fff;font-size:17px}
+.vyber label{flex:none;display:grid;place-items:center;height:44px;padding:0 14px;border-radius:22px;background:var(--pult2);font-weight:600;cursor:pointer}
+.vyber input:focus-visible+span{outline:3px solid var(--zlato);outline-offset:8px;border-radius:9px}
+.vyber input{position:absolute;opacity:0;width:1px;height:1px}
+.pas{position:relative;background:var(--pult2);cursor:pointer;touch-action:pan-y}
+.pas canvas{display:block;width:100%;height:52px}
+.pas i{position:absolute;top:0;bottom:0;left:0;width:3px;margin-left:-1px;background:var(--zlato);pointer-events:none}
+.pas u{position:absolute;top:0;bottom:0;background:#ffd23c33;border:solid var(--zlato);border-width:0 2px;pointer-events:none}
+#zn{display:flex;gap:6px;overflow-x:auto;padding:10px 0;scrollbar-width:none}
+#zn button{flex:none;min-width:44px;height:44px;padding:0 13px;border-radius:8px;background:var(--pult2);color:#fff;font-weight:700}#zn button.je{background:#fff;color:var(--pult2)}
+</style>
+<header><div class="o"><div class="vyber"><select id="skladba" aria-label="Skladba"></select><label title="Otevřít soubor z MuseScore"><input type="file" id="soubor"><span>Otevřít noty</span></label></div></div>
+<style>
+.lista{display:flex;flex-wrap:wrap;gap:8px;padding:0 0 10px;align-items:center}
+.lista select{flex:1 1 170px;height:44px;border:0;border-radius:8px;background:#fff;color:#2a0a17;font-weight:700;padding:0 10px;text-overflow:ellipsis}
+.lista button{height:44px;min-width:44px;padding:0 13px;border-radius:8px;background:var(--pult2);color:#fff;font-weight:600;white-space:nowrap}.lista button[aria-pressed=true]{background:#fff;color:var(--pult2)}.lista .z{font-size:22px;padding:0}
+#listy{position:relative;background:#fff;color:#160910;height:clamp(230px,46vh,560px);overflow:hidden auto;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none;overscroll-behavior:contain}
+#listy:active{cursor:grabbing}#papir{position:relative;overflow:hidden;min-height:100%}
+#pasn{position:absolute;left:0;top:0;height:100%;will-change:transform}#pasn img{position:absolute;top:0;display:block;pointer-events:none;-webkit-user-drag:none}
+#tkt{position:absolute;top:0;bottom:0;left:0;background:#ffd23c40}#uk{position:absolute;top:0;bottom:0;left:0;width:3px;margin-left:-1px;background:#c2113f;opacity:.75;will-change:transform}
+#pan{position:absolute;left:0;top:0;height:100%;background:#fff;box-shadow:6px 0 12px -6px #2a0a1766}#pan img{position:absolute;right:0;top:0}#pan b{position:absolute;left:8px;transform:translateY(-50%);font-weight:600;font-size:14px;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#7d0c2c}
+#zpr{position:sticky;top:0;left:0;padding:22px 16px;color:#7d0c2c;font-weight:600;z-index:1}
+body.cele .vyber,body.cele #zn,body.cele main{display:none}body.cele .lista{padding-top:8px}body.cele #listy{height:calc(100dvh - 306px)}
+</style>
+<div class="o"><div class="lista"><select id="nast" aria-label="Které noty ukázat"></select><button class="z" id="zm" aria-label="Zmenšit noty">−</button><button class="z" id="zv" aria-label="Zvětšit noty">+</button><button id="znj" aria-pressed="false">Znějící výšky</button><button id="cel" aria-pressed="false">Jen noty</button></div></div>
+<div id="listy" role="img" aria-label="Běžící noty"><div id="zpr" hidden></div><div id="papir"><div id="pasn"><div id="tkt"></div></div><div id="uk"></div><div id="pan"></div></div></div>
+<div class="pas" id="pas"><canvas id="roll" aria-hidden="true"></canvas><u id="smv" hidden></u><i id="kur"></i></div>
+<div class="o"><div id="zn"></div></div></header>
+<style>
+.ovl{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--cara)}
+.r1{display:flex;align-items:center;gap:12px;padding-top:10px}
+#hraj{flex:none;width:60px;height:60px;border-radius:50%;background:var(--zlato);display:grid;place-items:center}#hraj svg{width:28px;fill:#2a0a17}#hraj:disabled{opacity:.6}
+#zpet{flex:none;width:44px;height:44px;display:grid;place-items:center}#zpet svg{width:24px;fill:currentColor}
+.kde{flex:1;line-height:1.1}.kde b{font-size:27px;font-weight:700;display:block;white-space:nowrap;font-variant-numeric:tabular-nums}.kde span{color:var(--tich);font-variant-numeric:tabular-nums;font-size:15px}
+.tmp{display:flex;align-items:center;gap:8px;padding:6px 0 10px}.tmp button{flex:none;width:44px;height:44px;border-radius:50%;border:2px solid var(--cara);font-size:23px;line-height:1;font-weight:600}
+.tmp output{flex:none;width:98px;text-align:right;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1;white-space:nowrap}.tmp output small{display:block;font-weight:500;color:var(--tich);font-size:14px}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;background:none;margin:0;cursor:pointer;--c:light-dark(#9c1339,#ff7d9c);touch-action:pan-y}
+input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:linear-gradient(90deg,var(--c) var(--h,50%),var(--cara) 0)}
+input[type=range]::-moz-range-track{height:8px;border-radius:4px;background:linear-gradient(90deg,var(--c) var(--h,50%),var(--cara) 0)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;border-radius:50%;background:var(--bg);border:5px solid var(--c);margin-top:-9px}
+input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:var(--bg);border:5px solid var(--c)}
+.vlb{display:flex;flex-wrap:wrap;gap:8px;padding:14px 0 4px;align-items:center}
+.vlb button,.gr button{height:44px;padding:0 14px;border-radius:8px;border:2px solid var(--cara);font-weight:600}.vlb button[aria-pressed=true]{background:var(--pult);border-color:var(--pult);color:#fff}
+.vlb span{display:flex;align-items:center;gap:6px}.vlb input{width:66px;height:44px;border:2px solid var(--cara);border-radius:8px;background:var(--bg);text-align:center;font-size:17px}
+#hl{margin:12px 0 0;padding:12px 14px;border-radius:8px;background:var(--cara)}
+</style>
+<div class="ovl"><div class="o"><div class="r1"><button id="hraj" aria-label="Přehrát" disabled><svg viewBox="0 0 24 24"><path id="ik" d="M7 4l14 8-14 8z"/></svg></button><button id="zpet" aria-label="Na začátek"><svg viewBox="0 0 24 24"><path d="M5 4h3v16H5zM20 4v16L9 12z"/></svg></button><div class="kde"><b id="takt">Načítám…</b><span id="cas">&nbsp;</span></div></div>
+<div class="tmp"><button id="tm" aria-label="Pomaleji">−</button><input type="range" id="tempo" min="40" max="140" value="100" aria-label="Tempo v procentech"><button id="tp" aria-label="Rychleji">+</button><output id="to"></output></div></div></div>
+<main class="o">
+<div class="vlb"><button id="smy" aria-pressed="false">Opakovat úsek</button><span id="smr" hidden>takty <input id="od" inputmode="numeric" aria-label="Od taktu"> až <input id="do" inputmode="numeric" aria-label="Do taktu"></span><button id="met" aria-pressed="false">Metronom</button><button id="odp" aria-pressed="false">Odpočítat takt</button><button id="swi" aria-pressed="false">Swing</button></div>
+<div id="hl" role="status" hidden></div>
+<style>
+.gr{display:flex;align-items:center;gap:8px;margin:22px 0 4px;padding-bottom:6px;border-bottom:3px solid var(--c)}.gr h2{flex:1;margin:0;font-size:23px;line-height:1.1;color:var(--c)}
+#pult{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));column-gap:36px}#pult section{grid-column:1/-1;display:grid;grid-template-columns:subgrid;grid-template-columns:repeat(auto-fill,minmax(min(100%,430px),1fr));column-gap:36px}.gr{grid-column:1/-1}
+.p{display:grid;grid-template-columns:minmax(0,1fr) auto 46px 46px;align-items:center;column-gap:6px;padding:8px 0 4px;border-bottom:1px solid var(--cara)}
+.p h3{cursor:pointer;min-height:44px;margin:0;font-size:18px;font-weight:600;line-height:1.15;display:flex;align-items:center;gap:8px}.p h3::before{content:"";flex:none;width:11px;height:11px;border-radius:50%;background:var(--cara)}.p.zni h3::before{background:var(--c);box-shadow:0 0 0 4px color-mix(in srgb,var(--c) 28%,transparent)}
+.p output{font-variant-numeric:tabular-nums;color:var(--tich);font-size:15px;padding-right:4px}
+.p button{height:44px;border-radius:8px;border:2px solid var(--cara);font-weight:700;font-size:15px;padding:0}.p .m[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}.p .s[aria-pressed=true]{background:var(--zlato);border-color:var(--zlato);color:#2a0a17}
+.p input{grid-column:1/-1;--c:inherit;height:38px}.p.nic h3,.p.nic canvas,.p.nic input{opacity:.4}
+.p .st{grid-column:1/-1;position:relative;height:12px;margin-bottom:4px}.p canvas{width:100%;height:12px;display:block}.st::after{content:"";position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--ink);left:calc(var(--k,0)*1%)}
+footer{color:var(--tich);font-size:15px;margin:30px 0 40px;max-width:70ch}footer button{text-decoration:underline;padding:10px 0;color:var(--ink)}
+</style>
+<div id="pult"></div>
+<footer><button id="vych">Vrátit hlasitosti a tempo na výchozí</button> <button id="smaz" hidden>Odebrat tuhle skladbu ze seznamu</button>
+<p><span id="zpoz" hidden>Skladby s poznámkou „heslo“ jsou zašifrované, heslo má kapela.</span> Vlastní skladbu přidáš přes „Otevřít noty“: soubor .mscz z MuseScore 3 i 4, nebo MusicXML. Zůstane uložená jen v tomhle prohlížeči. Klepnutím na název nástroje se nahoře ukážou jeho noty.</p>
+<p>Zvuky: VSCO 2 CE a VCSL (Versilian Studios, CC0), MuseScore_General (MIT). Baskřídlovku skládá lesní roh s trombonem, altsaxofon je posunutý tenor zpěv hraje sborový zvuk bez slov a zvonkohra je počítaná. Noty sází Verovio (LGPL), soubory .mscz převádí webmscore (GPL).</p></footer>
+</main>
+<style>
+#zam{position:fixed;inset:0;z-index:20;background:#1d0a12cc;display:grid;place-items:center;padding:16px}#zamf{background:var(--bg);border-radius:12px;padding:22px;width:min(100%,400px)}#zamf h2{margin:0 0 6px;font-size:25px;line-height:1.1}#zamf p{margin:0 0 14px;color:var(--tich)}#zamf input{width:100%;height:48px;border:2px solid var(--cara);border-radius:8px;background:var(--bg);padding:0 12px;font-size:18px}#zamc{min-height:24px;margin:8px 0;color:var(--zeste);font-weight:600}#zamf div{display:flex;gap:8px}#zamf button{flex:1;height:48px;border-radius:8px;font-weight:700;border:2px solid var(--cara)}#zamf button[type=submit]{background:var(--zlato);border-color:var(--zlato);color:#2a0a17}
+</style>
+<div id="zam" role="dialog" aria-modal="true" aria-labelledby="zamn" hidden><form id="zamf"><h2 id="zamn">Skladba je pro členy kapely</h2><p>Zadej heslo kapely. Na tomhle zařízení stačí jednou.</p><input id="heslo" aria-label="Heslo kapely" autocomplete="off" autocapitalize="off" spellcheck="false"><div id="zamc" role="status"></div><div><button type="button" id="zamx">Zrušit</button><button type="submit">Odemknout</button></div></form></div>
+<script>
+/* noty.js – čte partitury (.mscz, .mscx, .musicxml, .xml, .mxl) a dělá z nich seznam not pro přehrávač.
+   Funguje v prohlížeči i v Node.js.  const skladba = await Noty.nacti(nazevSouboru, Uint8Array) */
+(function(G){'use strict';
+const LV={pppp:-16,ppp:-14,pp:-11.5,p:-9,mp:-6,mf:-3,f:0,ff:1.2,fff:2,ffff:2.5,sf:0,sfz:0,sffz:1,fz:0,fp:-7,rf:0,rfz:0};
+const F={stac:1,akcent:2,marcato:4,tenuto:8,vaz:16,vazZ:32,vir:64,priraz:128,pad:256};
+// ---------- malý čtenář XML ----------
+const ENT={lt:'<',gt:'>',amp:'&',quot:'"',apos:"'"},un=s=>s.indexOf('&')<0?s:s.replace(/&(#x?[\da-f]+|\w+);/gi,(m,e)=>e[0]==='#'?String.fromCodePoint(e[1]==='x'||e[1]==='X'?parseInt(e.slice(2),16):+e.slice(1)):ENT[e]??m);
+class El{constructor(t){this.t=t;this.a={};this.c=[];this.x=''}
+ g(n){for(const e of this.c)if(e.t===n)return e;return null}
+ all(n){return this.c.filter(e=>e.t===n)}
+ p(path){let e=this;for(const n of path.split('/')){e=e.g(n);if(!e)return null}return e}
+ s(path){const e=this.p(path);return e?e.txt().trim():''}
+ n(path,d=0){const s=this.s(path);return s===''||isNaN(+s)?d:+s}
+ txt(){return this.c.length?this.x+this.c.map(e=>e.txt()).join(''):this.x}
+ *it(n){for(const e of this.c){if(e.t===n)yield e;yield*e.it(n)}}}
+function xml(s){const R=new El('#'),st=[R],re=/<!--[\s\S]*?-->|<!\[CDATA\[([\s\S]*?)\]\]>|<[?!][^>]*>|<(\/?)([^\s\/>]+)([^>]*?)(\/?)>|([^<]+)/g;let m;
+ while((m=re.exec(s))){const T=st[st.length-1];if(m[1]!=null)T.x+=m[1];else if(m[6]!=null){if(m[6].trim())T.x+=un(m[6])}else if(m[3]){if(m[2]){if(st.length>1)st.pop()}else{const e=new El(m[3]);if(m[4])for(const q of m[4].matchAll(/([^\s=]+)\s*=\s*"([^"]*)"|([^\s=]+)\s*=\s*'([^']*)'/g))e.a[q[1]||q[3]]=un(q[2]??q[4]);T.c.push(e);if(!m[5])st.push(e)}}}
+ return R.c.find(e=>e.t[0]!=='?')}
+// ---------- zip ----------
+async function unzip(u8){const v=new DataView(u8.buffer,u8.byteOffset,u8.byteLength);let e=u8.length-22;while(e>=0&&v.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw Error('Soubor není platný archiv.');
+ let n=v.getUint16(e+10,true),p=v.getUint32(e+16,true);const o={};
+ for(;n--;){const me=v.getUint16(p+10,true),cs=v.getUint32(p+20,true),nl=v.getUint16(p+28,true),xl=v.getUint16(p+30,true),cl=v.getUint16(p+32,true),lo=v.getUint32(p+42,true),nm=new TextDecoder().decode(u8.subarray(p+46,p+46+nl));
+  const st=lo+30+v.getUint16(lo+26,true)+v.getUint16(lo+28,true),d=u8.slice(st,st+cs);o[nm]=async()=>me?(typeof Response==='undefined'?new Uint8Array(require('zlib').inflateRawSync(d)):new Uint8Array(await new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer())):d;p+=46+nl+xl+cl}
+ return o}
+const text=u=>u[0]===0xff&&u[1]===0xfe?new TextDecoder('utf-16le').decode(u):u[0]===0xfe&&u[1]===0xff?new TextDecoder('utf-16be').decode(u):new TextDecoder().decode(u);
+async function textXml(u8){if(u8[0]===0x50&&u8[1]===0x4b){const z=await unzip(u8),c=z['META-INF/container.xml'];let r=null;if(c){const k=xml(text(await c()));for(const f of k.it('rootfile')){const q=f.a['full-path'];if(q&&/\.(mscx|xml|musicxml)$/i.test(q)&&z[q]){r=q;break}}}
+  r=r||Object.keys(z).find(k=>/\.mscx$/i.test(k)&&!/^Excerpts\//.test(k))||Object.keys(z).find(k=>/\.(musicxml|xml)$/i.test(k)&&!/META-INF/.test(k));if(!r)throw Error('V souboru nejsou žádné noty.');return text(await z[r]())}return text(u8)}
+async function nacti(jm,u8){const s=await textXml(u8);
+ const R=xml(s);if(!R)throw Error('Soubor nejde přečíst.');const S=R.t==='museScore'?mscx(R):R.t==='score-partwise'?mxml(R):null;if(!S)throw Error('Tenhle formát neumím. Použij .mscz nebo MusicXML.');
+ S.nazev=S.nazev||jm.replace(/\.[^.]+$/,'');return hotovo(S)}
+const cisla=s=>new Set((String(s||'1').match(/\d+/g)||['1']).map(Number));
+const slova=t=>{t=t.toLowerCase();const o=[];if(/melodie|sól|solo/.test(t))o.push(['mel',1]);else if(/doprovod|tutti|accomp/.test(t))o.push(['mel',0]);if(/\brit|rall|riten|zpomal/.test(t))o.push(['zmena',.75]);else if(/accel|zrychl/.test(t))o.push(['zmena',1.25]);if(/swing/.test(t)&&!/straight|rovn/.test(t))o.push(['swing',1]);return o};
+// ---------- MuseScore ----------
+const DUR={longa:16,breve:8,whole:4,half:2,quarter:1,eighth:.5,'16th':.25,'32nd':.125,'64th':.0625,'128th':.03125},fr=s=>{const[a,b]=s.split('/');return 4*a/(b||1)};
+function mscx(R){const S=R.g('Score')||R,parts=[],byStaff={};let ns=0,nazev='',pod='';
+ for(const t of S.all('metaTag'))if(t.a.name==='workTitle')nazev=t.txt().trim();else if(t.a.name==='subtitle')pod=t.txt().trim();
+ S.all('Part').forEach((p,i)=>{const I=p.g('Instrument'),q={jm:p.s('trackName')||(I&&(I.s('trackName')||I.s('longName')))||'Part '+(i+1),bici:!!(I&&I.s('useDrumset')==='1'),st:[]};if(I&&I.s('longName'))q.jm=I.s('longName').replace(/\s+/g,' ');parts.push(q);p.all('Staff').forEach(s=>{ns++;byStaff[s.a.id||ns]=q})});
+ const B=[];S.all('Staff').forEach((st,si)=>{const P=byStaff[st.a.id];if(!P)return;let ts=4,mi=-1;const bars=[];P.st.push(bars);if(si===0&&!nazev)for(const t of st.it('Text'))if(/title/i.test(t.s('style'))&&!/sub/i.test(t.s('style')))nazev=t.s('text');
+  for(const m of st.all('Measure')){if(m.g('multiMeasureRest'))continue;mi++;const b=B[mi]=B[mi]||{len:0},ev=[],inf=[];let ln=m.a.len?fr(m.a.len):0,mx=0;const V=m.all('voice');
+   for(const v of V)for(const e of v.c)if(e.t==='TimeSig'){ts=4*e.n('sigN',4)/e.n('sigD',4);b.sig=[e.n('sigN',4),e.n('sigD',4)]}
+   if(m.g('startRepeat'))b.zac=1;if(m.g('endRepeat'))b.kon=m.n('endRepeat',2)||2;
+   (V.length?V:[m]).forEach((v,vi)=>{let pos=0,tu=[],fer=0;for(const e of v.c){const T=e.t;
+     if(T==='Chord'||T==='Rest'){const g=e.c.some(x=>/^(acciaccatura|appoggiatura|grace\d+)/.test(x.t)),dt=e.s('durationType'),dots=e.n('dots');let d=dt==='measure'?(e.s('duration')?fr(e.s('duration')):ln||ts):(DUR[dt]||0)*(2-Math.pow(.5,dots));for(const r of tu)d*=r;
+      if(T==='Chord'){const f=new Set();for(const x of e.c){if(x.t==='Articulation'||x.t==='Ornament'){const u=(x.s('subtype')).toLowerCase();if(/stacc/.test(u))f.add('stac');if(/marcato/.test(u))f.add('marcato');else if(/accent/.test(u))f.add('akcent');if(/tenuto/.test(u))f.add('tenuto')}
+         else if(x.t==='Tremolo'||x.t==='TremoloSingleChord'){if(!/^c/.test(x.s('subtype'))&&x.s('subtype')!=='r8')f.add('vir')}else if(x.t==='ChordLine')f.add('pad');else if(x.t==='Spanner'&&x.a.type==='Slur'){if(x.g('next'))f.add('sl+');if(x.g('prev'))f.add('sl-')}}
+       for(const n of e.all('Note')){if(n.s('play')==='0')continue;const h=n.s('head');if(!P.bici&&/cross|diamond|slash|^x/i.test(h))continue;const ti=new Set();for(const x of n.c)if(x.t==='Spanner'&&x.a.type==='Tie'){if(x.g('next'))ti.add('start');if(x.g('prev'))ti.add('stop')}else if(x.t==='Tie')ti.add('start');else if(x.t==='endSpanner')ti.add('stop');
+        ev.push({b:pos,d:g?.1:d,m:n.n('pitch',60),f:new Set(f),ti,g,v:si+'-'+vi})}}
+      if(fer&&!g){(b.kor=b.kor||[]).push([pos,d]);fer=0}
+      if(!g)pos+=d;mx=Math.max(mx,pos)}
+     else if(T==='Tuplet')tu.push(e.n('normalNotes',2)/e.n('actualNotes',3));else if(T==='endTuplet')tu.pop();
+     else if(T==='location'){if(e.s('fractions'))pos+=fr(e.s('fractions'))}
+     else if(T==='Dynamic'){const u=e.s('subtype').replace(/[^pmfrsz]/g,'');if(u in LV)inf.push([pos,'dyn',LV[u]])}
+     else if(T==='Fermata')fer=1;
+     else if(T==='Breath'){if(/caesura/i.test(e.s('symbol'))||e.n('pause')>0)(b.cez=b.cez||[]).push(pos)}
+     else if(T==='Tempo'){const q=e.n('tempo')*60;if(q>5)inf.push([pos,'tempo',q]);for(const w of slova(e.s('text')))inf.push([pos,...w])}
+     else if(T==='RehearsalMark')inf.push([pos,'zn',e.s('text')]);
+     else if(/^(StaffText|SystemText|PlayTechAnnotation|Expression|Text)$/.test(T))for(const w of slova(e.s('text')))inf.push([pos,...w]);
+     else if(T==='Spanner'){const y=e.a.type;if(y==='HairPin'){if(e.g('prev'))inf.push([pos,'vid',0]);if(e.g('next'))inf.push([pos,'vid',e.n('HairPin/subtype')%2?-1:1])}
+       else if(y==='Volta'&&e.g('next')){const n=Math.max(1,Math.abs(e.n('next/location/measures',1))),z=cisla(e.s('Volta/endings')||e.s('Volta/beginText'));for(let k=0;k<n;k++){const q=B[mi+k]=B[mi+k]||{len:0};q.zav=z}}
+       else if(y==='GradualTempoChange'&&e.g('next'))inf.push([pos,'zmena',/accel|string/i.test(e.s('GradualTempoChange/tempoChangeType')||'')?1.25:.75])}
+     else if(T==='Marker')znac(b,e);else if(T==='Jump')skok(b,e)}});
+   for(const e of m.c)if(e.t==='Marker')znac(b,e);else if(e.t==='Jump')skok(b,e);
+   b.len=Math.max(b.len,ln||(V.length?ts:mx));bars.push({ev,inf})}});
+ return{nazev,pod,B,parts}}
+function znac(b,e){const u=(e.s('label')||e.s('subtype')).toLowerCase();if(/segno/.test(u))b.segno=1;else if(/^fine/.test(u))b.fine=1;else if(/tocoda|^coda$/.test(u)&&/tocoda|coda/.test(u)&&(e.s('markerType')||e.s('label')).toLowerCase().includes('to'))b.kcode=1;else if(/coda/.test(u))b[u==='coda'?'kcode':'coda']=1}   // MuseScore: „coda“ = odskok, „codab“ = místo, kam se skáče
+function skok(b,e){b.skok={kam:(e.s('jumpTo')||'start').toLowerCase(),dokud:(e.s('playUntil')||'end').toLowerCase(),dal:e.s('continueAt').toLowerCase(),rep:e.s('playRepeats')==='1'}}
+// ---------- MusicXML ----------
+const PC={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
+function mxml(R){const NM={},PER={};for(const sp of R.it('score-part')){NM[sp.a.id]=sp.s('part-name')||sp.a.id;const q=PER[sp.a.id]={};for(const m of sp.all('midi-instrument'))if(m.s('midi-unpitched'))q[m.a.id]=m.n('midi-unpitched')-1}
+ let nazev=R.s('work/work-title')||R.s('movement-title');const B=[],parts=[];
+ for(const p of R.all('part')){const id=p.a.id,pm=PER[id],P={jm:NM[id].replace(/\s+/g,' '),bici:false,st:[[]]};parts.push(P);let dv=1,tr=0,cur=null,ts=4;
+  p.all('measure').forEach((m,i)=>{const b=B[i]=B[i]||{len:0},ev=[],inf=[];let pos=0,mx=0,lp=0;
+   for(const e of m.c){const T=e.t;if(T==='attributes'){dv=e.n('divisions',dv)||dv;const t=e.g('time');if(t&&t.s('beats')){ts=4*t.n('beats',4)/t.n('beat-type',4);b.sig=[t.n('beats',4),t.n('beat-type',4)]}const q=e.g('transpose');if(q)tr=q.n('chromatic')+12*q.n('octave-change')}
+    else if(T==='backup')pos-=e.n('duration')/dv;else if(T==='forward'){pos+=e.n('duration')/dv;mx=Math.max(mx,pos)}
+    else if(T==='direction'||T==='sound'){const o=pos+e.n('offset')/dv,s=T==='sound'?e:e.g('sound');if(s){if(s.a.tempo)inf.push([o,'tempo',+s.a.tempo]);if(s.a.segno)b.segno=1;if(s.a.coda)b.coda=1;if(s.a.fine)b.fine=1;if(s.a.tocoda)b.kcode=1;if(s.a.dacapo||s.a.dalsegno)b.skok={kam:s.a.dalsegno?'segno':'start',dokud:'?',dal:''}}
+     if(T==='direction'){for(const d of e.it('dynamics'))for(const x of d.c)if(x.t in LV)inf.push([o,'dyn',LV[x.t]]);for(const w of e.it('wedge'))inf.push([o,'vid',w.a.type==='crescendo'?1:w.a.type==='diminuendo'?-1:0]);for(const w of e.it('words'))for(const q of slova(w.txt()))inf.push([o,...q]);for(const r of e.it('rehearsal'))inf.push([o,'zn',r.txt().trim()])}}
+    else if(T==='barline'){const n=e.g('ending'),r=e.g('repeat');if(n&&n.a.type==='start')cur=cisla(n.a.number);if(cur)b.zav=cur;if(n&&n.a.type!=='start')cur=null;if(r)if(r.a.direction==='forward')b.zac=1;else b.kon=+r.a.times||2}
+    else if(T==='note'){const d=e.n('duration')/dv,ch=e.g('chord'),at=ch?lp:pos,g=!!e.g('grace');if(!ch){lp=pos;pos+=d;mx=Math.max(mx,pos)}const N=e.g('notations');if(N&&N.g('fermata')&&!ch)(b.kor=b.kor||[]).push([at,d]);if(N)for(const a of N.all('articulations'))if(a.g('caesura')||a.g('breath-mark')&&0)(b.cez=b.cez||[]).push(at+d);
+     if(e.g('rest')||e.g('cue'))continue;const f=new Set();if(N){for(const G of['articulations','ornaments','technical'])for(const a of N.all(G))for(const x of a.c)({staccato:()=>f.add('stac'),staccatissimo:()=>f.add('stac'),accent:()=>f.add('akcent'),'strong-accent':()=>f.add('marcato'),tenuto:()=>f.add('tenuto'),'detached-legato':()=>f.add('tenuto'),tremolo:()=>{if(x.a.type!=='start'&&x.a.type!=='stop'&&+x.x>1)f.add('vir')},falloff:()=>f.add('pad'),doit:()=>f.add('pad')}[x.t]||(()=>{}))();for(const s of N.all('slur'))f.add(s.a.type==='start'?'sl+':s.a.type==='stop'?'sl-':'_')}
+     const ti=new Set(e.all('tie').map(t=>t.a.type)),q=e.g('pitch'),h=e.s('notehead');let k;if(q){if(h==='x'||h==='diamond')continue;k=12*(q.n('octave')+1)+PC[q.s('step')]+q.n('alter')+tr}else{P.bici=true;const I=e.g('instrument');k=I&&pm[I.a.id];if(k==null)k=Object.values(pm)[0]??38}
+     ev.push({b:at,d:g?.1:d,m:Math.round(k),f,ti,g,v:e.s('voice')||'1'})}}
+   b.len=Math.max(b.len,mx||(b.len?0:ts));P.st[0].push({ev,inf})})}
+ return{nazev,pod:'',B,parts}}
+// ---------- pořadí taktů: repetice, závorky, D.C./D.S., Coda ----------
+function poradi(B){const o=[];let i=0,st=0,p=1,sk=null,hl=0;const najdi=k=>B.findIndex(b=>b[k]);
+ while(i<B.length&&hl++<20000){const b=B[i];if(b.zac&&i!==st){st=i;p=1}
+  const lp=sk&&!sk.rep;if(b.zav){if(lp){let mx=1,k=i;while(k<B.length&&B[k].zav){mx=Math.max(mx,...B[k].zav);k++}if(!b.zav.has(mx)){i++;continue}}else if(!b.zav.has(p)){i++;continue}}
+  o.push(i);
+  if(sk&&sk.dokud==='fine'&&b.fine)break;
+  if(sk&&sk.dokud==='coda'&&b.kcode){const c=B.findIndex((x,k)=>x.coda&&k>i);if(c>0){i=c;st=c;p=1;sk={rep:true,dokud:''};continue}}
+  if(b.kon&&!lp){const n=b.zav?Math.max(b.kon,Math.max(...b.zav)+(B[i+1]&&B[i+1].zav?1:0)):b.kon;if(p<n){p++;i=st;continue}if(!b.zav){st=i+1;p=1}}
+  if(b.skok&&!sk){sk={...b.skok};if(sk.dokud==='?')sk.dokud=B.some(x=>x.fine)?'fine':B.some(x=>x.kcode)?'coda':'end';if(/^coda/.test(sk.dokud))sk.dokud='coda';const t=/segno/.test(sk.kam)?najdi('segno'):0;i=st=Math.max(0,t);p=1;continue}
+  if(b.zav&&!(B[i+1]&&B[i+1].zav)){st=i+1;p=1}
+  i++}
+ return o}
+const r4=x=>Math.round(x*1e4)/1e4;
+function hotovo(S){const{B,parts}=S,sq=poradi(B),T=[0];for(const i of sq)T.push(T[T.length-1]+B[i].len);const tot=T[T.length-1],tempa=[],zn=[],zm=[],kor=[],cez=[],P=[];let swing=0,sig=[4,4];const sg=B.map(b=>sig=b.sig||sig);
+ sq.forEach((i,j)=>{for(const[p,d]of B[i].kor||[])kor.push([r4(T[j]+p),r4(d)]);for(const c of B[i].cez||[])cez.push(r4(T[j]+c))});
+ for(const q of parts){const E=[],C=[],ot=new Map;for(const bars of q.st)sq.forEach((i,j)=>{const M=bars[i];if(!M)return;for(const x of M.ev){const e={b:T[j]+x.b,d:x.d,m:x.m,f:new Set(x.f),g:x.g,v:x.v},k=x.m+'|'+x.v;let t=x.ti.has('stop')&&ot.get(k);if(t&&Math.abs(t.b+t.d-e.b)<.02){t.d+=e.d;if(x.f.has('sl+'))t.f.add('sl+');if(x.f.has('sl-'))t.f.add('sl-');if(x.f.has('pad'))t.f.add('pad');if(!x.ti.has('start'))ot.delete(k);continue}E.push(e);if(x.ti.has('start'))ot.set(k,e)}
+    for(const[p,k,v]of M.inf)C.push([T[j]+p,k,v])});
+  E.sort((a,b)=>a.b-b.b||b.g-a.g||a.m-b.m);C.sort((a,b)=>a[0]-b[0]);
+  for(const[b,k,v]of C)if(k==='tempo')tempa.push([r4(b),r4(v)]);else if(k==='zn')zn.push([r4(b),v]);else if(k==='zmena')zm.push([r4(b),v]);else if(k==='swing')swing=1;
+  // oblouky -> vázání
+  const sl={};for(const e of E){const s=sl[e.v]||0;if(s>0)e.z=1;let n=s+(e.f.has('sl+')?1:0)-(e.f.has('sl-')&&s>0?1:0);if(sl['b'+e.v]===e.b&&!e.g)n=sl[e.v];sl['b'+e.v]=e.b;sl[e.v]=n;if(n>0)e.n=1}
+  // dynamika: lomená čára [doba, dB]
+  const dy=C.filter(c=>c[1]==='dyn'),vi=[];let o=null;for(const[b,k,v]of C)if(k==='vid'){if(o&&(v===0||v)){vi.push([o[0],b,o[1]]);o=null}if(v)o=[b,v]}
+  const L=[[0,-3]];let c=-3;const put=(b,v)=>{L.push([b,c],[b,v]);c=v},all=[...dy.map(d=>[d[0],0,d]),...vi.filter(w=>w[1]>w[0]).map(w=>[w[0],1,w])].sort((a,b)=>a[0]-b[0]||a[1]-b[1]);let lim=-1;
+  for(const[b,t,x]of all){if(t===0){if(b<lim-.01)continue;put(b,x[2])}else{if(x[1]<=lim)continue;const nx=dy.find(d=>d[0]>=x[1]-.01&&d[0]<=x[1]+4),inn=dy.find(d=>d[0]>x[0]+.01&&d[0]<x[1]-.01);let tg=nx?nx[2]:c+x[2]*3.5;if(x[2]*(tg-c)<0)tg=c+x[2]*2;tg=Math.max(-16,Math.min(2.5,tg));if(inn)continue;L.push([b,c],[x[1],tg]);c=tg;lim=x[1]}}
+  const D=[];for(const[b,v]of L){const k=D.length;if(k>1&&D[k-1][1]===v&&D[k-2][1]===v){D[k-1]=[r4(b),v];continue}D.push([r4(b),r4(v)])}
+  const ml=C.filter(x=>x[1]==='mel');
+  const N=E.filter(e=>e.d>0).map(e=>{let f=0;for(const k of['stac','akcent','marcato','tenuto','vir','pad'])if(e.f.has(k))f|=F[k];if(e.g)f|=F.priraz;if(e.n)f|=F.vaz;if(e.z)f|=F.vazZ;let q=null;for(const m of ml)if(m[0]<=e.b+.01)q=m;return[r4(e.b),r4(e.d),e.m,f].concat(q&&q[2]?[q[0]]:[])});
+  P.push({jm:q.jm,...(q.bici?{bici:1}:{}),dyn:D,noty:N})}
+ const u=(a,k=x=>x[0])=>{const s=new Set;return a.sort((x,y)=>k(x)-k(y)).filter(x=>!s.has(k(x))&&s.add(k(x)))};
+ const zc=u(zn);for(const p of P)for(const n of p.noty)if(n.length>4){const m=n.pop();if(!zc.some(z=>z[0]>m+.01&&z[0]<=n[0]+.01))n.push(1)}   // „sólo“/„melodie“ platí do dalšího písmene
+ const cis=sq.map(i=>i+1);
+ return{v:1,nazev:S.nazev,pod:S.pod||'',takty:T.map(r4),cisla:cis.every((x,i)=>x===i+1)?0:cis,met:sq.map(i=>sg[i].join('/')).reduce((a,x,i)=>(a.length&&a[a.length-1][1]===x||a.push([i,x]),a),[]),znacky:zc,tempa:u(tempa),zmeny:u(zm),koruny:u(kor),cezury:u(cez,x=>x),swing,party:P.filter(p=>p.noty.length)}}
+G.Noty={nacti,textXml,F,xml,poradi};if(typeof module!=='undefined')module.exports=G.Noty;
+})(typeof window!=='undefined'?window:globalThis);
+</script>
+<script id="kod-sazby">
+/* sazba.js – z MusicXML udělá přes Verovio jeden dlouhý pás not rozřezaný na dlaždice. Běží v Node.js i ve web workeru. */
+(function(G){'use strict';
+function cisti(x){return x.replace(/<!DOCTYPE[^>]*>/,'').replace(/>\s+</g,'><').replace(/<(defaults|identification|credit)\b[\s\S]*?<\/\1>/g,'').replace(/<print\b[^>]*\/>|<print\b.*?<\/print>/g,'').replace(/ (default|relative)-[xy]="[^"]*"/g,'').replace(/ width="[\d.]+"/g,'').replace(/<stem>.*?<\/stem>/g,'').replace(/<midi-instrument\b.*?<\/midi-instrument>|<midi-device[^>]*\/>|<midi-device\b.*?<\/midi-device>|<sound\b[^>]*\/>/g,'').replace(/<score-instrument\b.*?<\/score-instrument>/g,'').replace(/ font-(family|size)="[^"]*"/g,'')}
+function vyber(x,i){if(i<0)return x;const id=[...x.matchAll(/<score-part id="([^"]*)"/g)].map(m=>m[1])[i];return x.replace(/<part-group\b[^>]*\/>|<part-group\b.*?<\/part-group>/g,'').replace(/<score-part id="([^"]*)".*?<\/score-part>/g,(m,q)=>q===id?m:'').replace(/<part id="([^"]*)".*?<\/part>/g,(m,q)=>q===id?m:'')}
+function vysazej(tk,xml,i,znejici){tk.setOptions({breaks:'none',condense:'none',adjustPageWidth:true,adjustPageHeight:true,pageWidth:100000,header:'none',footer:'none',scale:40,font:'Bravura',svgRemoveXlink:true,svgFormatRaw:true,smuflTextFont:'none',mnumInterval:1,transposeToSoundingPitch:!!znejici,spacingLinear:.27,spacingNonLinear:.6,spacingStaff:i<0?9:12,barLineWidth:.35,staffLineWidth:.14,expand:''});
+ if(!tk.loadData(vyber(xml,i)))throw Error('Noty se nepodařilo vysázet.');const s=tk.renderToSVG(1),tm=tk.renderToTimemap({includeMeasures:true});const o=rez(s,tm),J=[...vyber(xml,i).matchAll(/<score-part id=.*?<\/score-part>/g)].map(m=>{const g=t=>{const q=m[0].match(new RegExp('<'+t+'\\b[^>]*>([^<]*)<'));return q?q[1].replace(/&amp;/g,'&').replace(/\s+/g,' ').trim():''};return[g('part-name'),g('part-abbreviation')||g('part-name')]});o.jm=J;return o}
+function rez(s,tm){const id=s.match(/ id="([^"]+)"/)[1];s=s.replace(new RegExp('-'+id,'g'),'').replace(new RegExp('#'+id+' ','g'),'').replace(/ stroke-width="13"/g,' stroke-width="14"');const MN={'\uECA2':'𝅝','\uECA3':'𝅗𝅥','\uECA5':'♩','\uECA7':'♪','\uECA9':'♬','\uECB7':'.'};s=s.replace(/&#x([\dA-F]+);/gi,(m,h)=>String.fromCodePoint(parseInt(h,16))).replace(/[\uECA2-\uECB7]/g,c=>MN[c]||'');const vb=s.match(/viewBox="0 0 (\d+) (\d+)"/),H=+vb[2],defs=(s.match(/<defs>.*?<\/defs>/s)||[''])[0],tr=s.match(/class="page-margin" transform="translate\((-?\d+), ?(-?\d+)\)"/),ox=tr?+tr[1]:0,oy=tr?+tr[2]:0;
+ s=s.replace(/(class="mNum[^>]*><text x="-?\d+" y=")-?\d+/g,(m,a)=>a+(330-oy));const X={};for(const m of s.matchAll(/id="([^"]+)" class="note"[^>]*>(?:(?!class="note").)*?translate\((-?\d+)/gs))X[m[1]]=+m[2];
+ // takty: vyvážené <g>
+ const M=[],re=/<g id="([^"]+)" class="measure"/g;let m;while((m=re.exec(s))){let p=s.indexOf('>',m.index)+1,d=1;const t=/<g\b[^>]*?(\/?)>|<\/g>/g;t.lastIndex=p;let q;while(d&&(q=t.exec(s))){if(q[0]==='</g>')d--;else if(!q[1])d++}const g=s.slice(m.index,t.lastIndex);re.lastIndex=t.lastIndex;const l=g.match(/class="staff"[^>]*><path d="M(-?\d+) (-?\d+) L(-?\d+)/);M.push({id:m[1],g,x:+l[1],k:+l[3]})}
+ // hlavičky osnov (klíč a předznamenání) pro pevný sloupec vlevo
+ const os=[],zm=[];M.forEach((t,mi)=>{const S=t.g.split(/(?=<g id="[^"]+" class="staff")/).slice(1);S.forEach((o,si)=>{if(mi===0){const y=[...o.matchAll(/<path d="M-?\d+ (-?\d+) L-?\d+ \1"/g)].map(q=>+q[1]);const c=y.slice(0,5).filter((v,j,a)=>!j||v-a[j-1]<400);os.push(c)}
+   const use=a=>[...a.matchAll(/<use [^>]*href="([^"]+)" transform="translate\((-?\d+), ?(-?\d+)\) scale\(([\d.]+)[^>]*>/g)].map(u=>[u[1],+u[2],+u[3],+u[4]]);const kl=[...o.matchAll(/class="clef"[^>]*>(.*?)<\/g>/gs)].pop(),prz=/class="keySig"[^>]*\/>|class="keySig"[^>]*><\/g>/.test(o),ks=prz?null:o.match(/class="keySig"[^>]*>(.*?)<\/g><\/g>/s),e=[mi,si,null,prz?[]:null];if(kl){const u=use(kl[1]);if(u.length)e[2]=u.map(v=>[v[0],v[1]-u[0][1],v[2],.72])}if(ks){const u=use(ks[1]).filter(v=>!/E261/.test(v[0]));e[3]=u.map(v=>[v[0],v[1]-(u[0]?u[0][1]:0),v[2],v[3]])}if(e[2]||e[3])zm.push(e)})});
+ // poloha dob: takt -> [[doba od začátku taktu, x], ...]
+ const im={};M.forEach((t,i)=>im[t.id]=i);const P=M.map(()=>null);let cur=-1,b0=0;for(const e of tm){if(e.measureOn!=null){cur=im[e.measureOn]??-1;b0=e.qstamp;if(cur>=0&&P[cur])cur=-1;else if(cur>=0)P[cur]=[]}if(cur>=0&&e.on)for(const n of e.on)if(X[n]!=null){const o=e.qstamp-b0,L=P[cur],z=L[L.length-1];if(z&&Math.abs(z[0]-o)<.001)z[1]=Math.min(z[1],X[n]);else if(!z||(o>z[0]&&X[n]>z[1]))L.push([Math.round(o*1e4)/1e4,X[n]]);break}}
+ const D=[];let a=0;while(a<M.length){let z=a;while(z+1<M.length&&M[z+1].k-M[a].x<15000)z++;const x0=a?M[a].x:M[a].x,x1=M[z].k,i0=Math.max(0,a-1),i1=Math.min(M.length-1,z+1);D.push([x0,x1,M.slice(i0,i1+1).map(q=>q.g.replace(/ id="[^"]*"/g,'').replace(/<g class="[^"]*" ?\/>/g,'').replace(/ class="(note|notehead|stem|accid|artic|beam|layer|staff|flag|dots|rest|chord|mRest|clef|keySig|keyAccid|meterSig|barLine|text)"/g,'')).join('')]);a=z+1}
+ return{H,ox,oy,defs,os,zm,takty:M.map((t,i)=>[t.x,t.k,P[i]||[]]),D}}
+G.Sazba={cisti,vyber,vysazej,rez};if(typeof module!=='undefined')module.exports=G.Sazba;
+})(typeof self!=='undefined'?self:globalThis);
+</script>
+<script>
+/* prehravac.js – zvuk: vzorky nástrojů, mixážní pult, tempo, smyčka. Nezávislé na vzhledu stránky. */
+(function(G){'use strict';
+const F=Noty.F,bez=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+// vzor názvu | skupina | zvuk | dB | strana | krok | posun volby vzorku (barva) | dozvuk
+const NASTROJE=[
+[/zpev|voice|vocal|solist|sbor|choir/,'zpev','zpev',1,0,0,0,.2],
+[/pikol|picc/,'dreva','fletna',-7,-.45,-.05,0,.26],[/flet|flut|flaut/,'dreva','fletna',-4,-.42,-.1,0,.26],
+[/(^|\b)(es|eb|e.flat)\b.*(kl|cl)|(klar|clar).*\b(es|eb)\b/,'dreva','klarinet',-6,-.28,0,-3,.18],[/bas.{0,4}klar|bass cl/,'dreva','klarinet',-4,-.3,0,2,.18],[/klar|clar/,'dreva','klarinet',-2.5,-.34,-.13,0,.18],
+[/hoboj|oboe/,'dreva','klarinet',-6,-.2,0,-5,.2],[/fagot|bassoon/,'dreva','saxofon',-7,-.1,0,3,.2],
+[/sopr.*sax/,'dreva','saxofon',-6.5,-.2,0,-6,.22],[/alt.*sax|sax.*alt/,'dreva','saxofon',-6,-.15,.1,-3,.22],[/bar.*sax|sax.*bar/,'dreva','saxofon',-5,.08,0,3,.2],[/sax/,'dreva','saxofon',-5.5,.02,.07,0,.22],
+[/baskrid|euph|eufon|baryton|bariton|tenor(?!.*(tromb|poz))/,'zeste','baskridlovka',-3.2,.1,-.1,0,.26],
+[/lesni|horn|(^|\s)roh/,'zeste','roh',-4,-.1,.08,0,.28],[/kridlov|flugel/,'zeste','baskridlovka',-3,.12,.1,-3,.24],[/trub|trump|kornet|cornet/,'zeste','trubka',-3,.18,.11,0,.24],
+[/tromb|pozoun|posaun/,'zeste','trombon',-2.5,.48,.07,0,.26],[/tuba|helik|sousa/,'zeste','tuba',.5,.22,.08,0,.13],
+[/basova kyt|bass guit|kontrabas|double bass|baskyt|^bas/,'rytmika','basa',1,.05,0,0,.05],[/klav|piano|keyb/,'rytmika','klavir',-1,-.12,.1,0,.12],[/kyt|guit/,'rytmika','kytara',-3,.3,0,0,.1],
+[/zvonk|glock|bells|xylof/,'bici','zvonkohra',-18.5,-.2,0,0,.2]];
+function urci(p,seen){if(p.bici)return{sk:'bici',zv:'bici',db:/tambur|triang|ruc/i.test(bez(p.jm))?-2:0,pan:/souprav|bici|drum/.test(bez(p.jm))?0:-.2,z:.13,i:0,pos:0};
+ const n=bez(p.jm),k=NASTROJE.findIndex(x=>x[0].test(n)),x=NASTROJE[k]||[0,'zeste','roh',-4,0,0,0,.25],i=seen[k]=(seen[k]??-1)+1;return{sk:x[1],zv:x[2],db:x[3]-Math.min(2.4,i*(x[1]==='dreva'?.5:1)),pan:Math.max(-.8,Math.min(.8,x[4]+x[5]*i)),pos:x[6],z:x[7],i,nezn:k<0}}
+// ---------- mapa času: doba -> sekundy při tempu 100 % ----------
+const G8=8;
+function mapa(s,sw){const tot=s.takty[s.takty.length-1],n=Math.ceil(tot*G8)+2*G8,bpm=new Float64Array(n);let t=s.tempa.length?s.tempa:[[0,s.vychozi||112]];if(t[0][0]>0)t=[[0,t[0][1]],...t];let k=0;
+ for(let i=0;i<n;i++){const b=i/G8;while(k+1<t.length&&t[k+1][0]<=b+1e-6)k++;let v=t[k][1];const x=t[k+1];if(x&&x[0]-t[k][0]<=8.01&&Math.abs(x[1]/v-1)<.12)v+=(x[1]-v)*(b-t[k][0])/(x[0]-t[k][0]);bpm[i]=v}
+ for(const[b,f]of s.zmeny||[]){const nx=t.find(x=>x[0]>b+.1),e=Math.min(b+8,nx?nx[0]:tot,tot);if(e-b<1)continue;const v=bpm[Math.floor(b*G8)];if(nx&&nx[0]<=b+8.01&&(nx[1]-v)*(f-1)>0)continue;for(let i=Math.floor(b*G8);i<e*G8&&i<n;i++)bpm[i]*=1+(f-1)*(i/G8-b)/(e-b)}
+ for(const[b,d]of s.koruny||[])for(let i=Math.floor(b*G8);i<(b+d)*G8&&i<n;i++)bpm[i]/=1.7;
+ const T=new Float64Array(n+1);for(let i=0;i<n;i++)T[i+1]=T[i]+60/bpm[i]/G8;for(const c of s.cezury||[])for(let i=Math.round(c*G8);i<=n;i++)T[i]+=.45;
+ const w=b=>{if(!sw)return b;const f=b-Math.floor(b+1e-6);return Math.abs(f-.5)<.02?b+1/6:b};
+ const cas=b=>{const x=Math.min(Math.max(0,w(b))*G8,n-1e-6),i=Math.floor(x);return T[i]+(T[i+1]-T[i])*(x-i)};
+ const doba=c=>{let a=0,z=n;while(z-a>1){const m=(a+z)>>1;T[m]<=c?a=m:z=m}return Math.min(tot,(a+(T[a+1]>T[a]?Math.min(1,(c-T[a])/(T[a+1]-T[a])):0))/G8)};
+ return{cas,doba,tot,bpm:b=>bpm[Math.min(n-1,Math.floor(b*G8+1e-6))]}}
+const dynV=(d,b)=>{let a=0,z=d.length;while(z-a>1){const m=(a+z)>>1;d[m][0]<=b+1e-4?a=m:z=m}const p=d[a],q=d[a+1];return q&&q[0]>p[0]?p[1]+(q[1]-p[1])*(b-p[0])/(q[0]-p[0]):p[1]};
+const rnd=n=>{const x=Math.sin(n*127.1+311.7)*43758.5453;return x-Math.floor(x)};
+const lin=db=>Math.pow(10,db/20);
+// ---------- zvuková banka ----------
+class Banka{constructor(nacti){this.n=nacti;this.b={};this.h=null}
+ async hlava(){return this.h=this.h||JSON.parse(new TextDecoder().decode(await this.n('zvuky/banka.json')))}
+ async zvuk(ctx,k){if(this.b[k])return this.b[k];const h=(await this.hlava())[k];let u=await this.n('zvuky/'+k+'.mp3');u=u.buffer.slice(u.byteOffset,u.byteOffset+u.byteLength);const buf=await new Promise((o,e)=>{const p=ctx.decodeAudioData(u,o,e);if(p&&p.catch)p.catch(e)});
+  const d=buf.getChannelData(0);let m=0,mi=0;for(let i=0;i<buf.sampleRate*.25;i++){const v=Math.abs(d[i]);if(v>m){m=v;mi=i}}const o=mi/buf.sampleRate;   // značka na začátku = přesná poloha po dekódování
+  const z=h.z.map(q=>({k:q[0],o:o+q[1],l:q[2],ls:q[3],le:q[4]})),r={buf,g:h.zisk,z};if(k==='bici'){r.m={};z.forEach(q=>r.m[q.k]=q)}return this.b[k]=r}}
+const BICI={35:'bd',36:'bd',38:'sn',40:'sn',37:'ss',42:'hh',44:'hp',46:'ho',49:'cr',57:'cr',55:'cr',52:'cr',51:'rd',59:'rd',53:'rb',50:'t1',48:'t1',47:'t2',45:'t2',43:'t3',41:'t3',54:'tm',81:'tr',80:'tr',56:'cb',75:'wb',76:'wb',77:'wb',83:'rk',60:'t1',61:'t2',62:'t1',63:'t1',64:'t2'};
+const BDB={sn:-4.5,bd:-1,cr:-7,cr1:-7,hh:-17,hp:-18,ho:-16,rd:-15,rb:-14,ss:-8,t1:-5,t2:-5,t3:-5,tm:-11,tr:-13,cb:-12,wb:-12,rk:-12,sus:-9};
+function ozvena(ctx,s=1.7){const n=Math.floor(s*ctx.sampleRate),b=ctx.createBuffer(2,n,ctx.sampleRate);for(let c=0;c<2;c++){const d=b.getChannelData(c);let l=0,e=0;for(let i=0;i<n;i++){const t=i/ctx.sampleRate,w=rnd(i*2+c+.37)*2-1,a=.12+.5*Math.exp(-t*3.2);l+=(w-l)*a;d[i]=l*Math.exp(-6.9*t/1.55)*Math.min(1,Math.max(0,(t-.016)/.03));e+=d[i]*d[i]}e=1/Math.sqrt(e);for(let i=0;i<n;i++)d[i]*=e}return b}
+// ---------- přehrávač ----------
+class Prehravac{
+ constructor(ctx,banka){this.ctx=ctx;this.banka=banka;this.rate=1;this.hraje=false;this.pozS=0;this.kotvy=[];this.akt=new Set;this.sm=null;this.metro=false;this.odpocet=false;this.party=[];
+  const m=this.sum=ctx.createGain(),hp=ctx.createBiquadFilter(),air=ctx.createBiquadFilter(),c=ctx.createDynamicsCompressor(),o=this.vystup=ctx.createGain();hp.type='highpass';hp.frequency.value=38;air.type='highshelf';air.frequency.value=3500;air.gain.value=2;c.threshold.value=-13;c.knee.value=10;c.ratio.value=5;c.attack.value=.004;c.release.value=.16;
+  m.gain.value=.5;m.connect(hp);hp.connect(air);air.connect(c);c.connect(o);o.connect(ctx.destination);const v=ctx.createConvolver();v.normalize=false;v.buffer=ozvena(ctx);this.sal=ctx.createGain();this.sal.connect(v);v.connect(m);this.klik=ctx.createGain();this.klik.gain.value=.5;this.klik.connect(o)}
+ async skladba(s,sw,prubeh){this.stop();for(const p of this.party)p.ven.disconnect();this.s=s;this.sw=sw;this.M=mapa(s,sw);const c=this.ctx,seen={},U=s.party.map(p=>urci(p,seen)),kk=[...new Set(U.map(u=>u.zv))];if(!kk.includes('bici'))kk.push('bici');let h=0;const Z={};
+  await Promise.all(kk.map(async k=>{Z[k]=await this.banka.zvuk(c,k);prubeh&&prubeh(++h/kk.length)}));this.Z=Z;
+  this.party=s.party.map((p,i)=>{const u=U[i],ex=c.createGain(),lp=c.createBiquadFilter(),ven=c.createGain(),pan=c.createStereoPanner?c.createStereoPanner():c.createGain(),se=c.createGain();lp.type='lowpass';lp.Q.value=.3;ex.connect(lp);lp.connect(ven);ven.connect(pan);pan.connect(this.sum);if(pan.pan)pan.pan.value=u.pan;se.gain.value=u.z*1.5;ven.connect(se);se.connect(this.sal);
+   return{...u,jm:p.jm,noty:p.noty,dyn:p.dyn,Z:Z[u.zv],ex,lp,ven,ix:0,hl:1}});
+  this.cd();this.pozS=0;this.reset(0)}
+ cd(){const M=this.M;for(const p of this.party)p.t=p.noty.map(n=>[M.cas(n[0]),M.cas(n[0]+n[1])]);this.del=M.cas(M.tot);
+  const B=this.s.takty,met=this.s.met||[[0,'4/4']];this.kl=[];let k=0;for(let i=0;i<B.length-1;i++){while(k+1<met.length&&met[k+1][0]<=i)k++;const[a,b]=met[k][1].split('/').map(Number),st=b===8&&a%3===0&&a>3?1.5:4/b;for(let x=B[i];x<B[i+1]-.01;x+=st)this.kl.push([M.cas(x),x===B[i],x])}}
+ swing(sw){const b=this.doba(),h=this.hraje;this.stop();this.sw=sw;this.M=mapa(this.s,sw);this.cd();this.pozS=this.M.cas(b);if(h)this.hraj()}
+ hlas(i,g){const p=this.party[i];p.hl=g;p.ven.gain.setTargetAtTime(g,this.ctx.currentTime,.02)}
+ // --- čas ---
+ kot(t){let k=this.kotvy[0];for(const x of this.kotvy)if(x.t<=t)k=x;return k}
+ sek(){if(!this.hraje)return this.pozS;const t=this.ctx.currentTime-(this.ctx.outputLatency||0),k=this.kot(t);return Math.max(k.min,k.s+(t-k.t)*k.r)}
+ doba(){return this.M?this.M.doba(this.sek()):0}
+ tempo(r){if(this.hraje){const t=this.ctx.currentTime,z=this.kotvy[this.kotvy.length-1];if(z.t>t)z.r=r;else this.kotvy=[{t,s:z.s+(t-z.t)*z.r,r,min:z.min}]}this.rate=r}
+ reset(s){for(const p of this.party){let a=0;while(a<p.t.length&&p.t[a][0]<s-.004)a++;p.ix=a;p.lv=null}let a=0;while(a<this.kl.length&&this.kl[a][0]<s-.004)a++;this.ki=a;this.hot=s}
+ async hraj(){if(this.hraje||!this.s)return;if(this.ctx.state!=='running')await this.ctx.resume();if(this.pozS>=this.del-.05)this.pozS=0;const c=this.ctx;let t0=c.currentTime+.12;let s=this.pozS;
+  if(this.odpocet){const i=Math.max(0,this.kl.findIndex(k=>k[0]>=s-.01)),q=this.kl.slice(i,i+9),nx=q.findIndex((k,j)=>j&&k[1]),n=nx>0?nx:4,d=q[1]?(q[1][0]-q[0][0])/this.rate:.5;for(let j=0;j<n;j++)this.tuk(t0+j*d,j===0);t0+=n*d}
+  this.kotvy=[{t:t0,s,r:this.rate,min:s}];this.reset(s);this.hraje=true;this.pocatek=s;this.tik();this.iv=setInterval(()=>this.tik(),40);this.zmena&&this.zmena()}
+ stop(){if(this.hraje){this.pozS=Math.min(this.sek(),this.del||0);clearInterval(this.iv);this.hraje=false;const t=this.ctx.currentTime;for(const a of this.akt){try{a.g.gain.cancelScheduledValues(t);a.g.gain.setTargetAtTime(0,t,.015);a.n.stop(t+.12)}catch(e){}}this.akt.clear();this.zmena&&this.zmena()}}
+ skoc(s){s=Math.max(0,Math.min(s,this.del-.02));const h=this.hraje;const od=this.odpocet;if(h)this.stop();this.pozS=s;if(h){this.odpocet=false;this.hraj();this.odpocet=od}else this.zmena&&this.zmena()}
+ tik(){const c=this.ctx,now=c.currentTime,LA=(G.document&&document.hidden)?1.6:.2,H=now+LA;let g=0;
+  while(g++<20){const k=this.kotvy[this.kotvy.length-1],sH=k.s+(H-k.t)*k.r,konec=this.sm&&k.s<this.sm[1]-.01&&this.hot<this.sm[1]+.001?this.sm[1]:null;
+   if(konec!=null&&sH>=konec){this.plan(konec,k,true);const t=k.t+(konec-k.s)/k.r;this.kotvy.push({t,s:this.sm[0],r:this.rate,min:this.sm[0]});if(this.kotvy.length>3)this.kotvy.shift();this.reset(this.sm[0]);continue}
+   this.plan(sH,k);break}
+  for(const a of this.akt)if(a.hotovo&&a.hotovo<now)this.akt.delete(a);
+  if(!this.sm&&this.sek()>=this.del+.1){this.stop();this.pozS=0;this.zmena&&this.zmena(true)}}
+ plan(sH,k,utni){const T=s=>k.t+(s-k.s)/k.r;
+  for(const p of this.party){for(let s=this.hot;s<=sH;s+=.03){const v=dynV(p.dyn,this.M.doba(s+.004));if(v!==p.lv){p.lv=v;this.vyraz(p,v,Math.max(this.ctx.currentTime,T(s)-.02))}}
+   while(p.ix<p.t.length&&p.t[p.ix][0]<sH-.0005){this.nota(p,p.ix,T,k.r);p.ix++}}
+  while(this.ki<this.kl.length&&this.kl[this.ki][0]<sH-.0005){if(this.metro)this.tuk(T(this.kl[this.ki][0]),this.kl[this.ki][1]);this.ki++}
+  for(const a of this.akt)if(!a.hotovo&&(a.do<sH||utni))this.pust(a,T(Math.min(a.do,sH)));
+  this.hot=Math.max(this.hot,sH)}
+ vyraz(p,v,t){const b=p.zv==='bici'?20000:Math.min(18000,2300*Math.pow(2,(v+11.5)/11.5*2.7)*(p.sk==='dreva'?1.25:1));p.ex.gain.setTargetAtTime(lin(v*1.15+p.db),t,.012);p.lp.frequency.setTargetAtTime(b,t,.02)}
+ pust(a,t){t=Math.max(t,a.od+.02);a.g.gain.setTargetAtTime(0,t,a.rel);a.n.stop(t+a.rel*7);a.hotovo=t+a.rel*7}
+ tuk(t,prvni){const z=this.Z.bici.m[prvni?'klik1':'klik'];if(!z)return;const n=this.ctx.createBufferSource(),g=this.ctx.createGain();n.buffer=this.Z.bici.buf;g.gain.value=prvni?1.1:.7;if(prvni)n.playbackRate.value=1.25;n.connect(g);g.connect(this.klik);n.start(Math.max(t,this.ctx.currentTime),z.o,z.l);this.akt.add({n,g,hotovo:t+z.l+.05})}
+ zni(p,z,t,r,g,det){const n=this.ctx.createBufferSource(),a=this.ctx.createGain();n.buffer=p.Z.buf;n.playbackRate.value=r;n.connect(a);a.connect(p.ex);if(z.le){n.loop=true;n.loopStart=z.ls+z.o;n.loopEnd=z.le+z.o}return{n,g:a}}
+ nota(p,i,T,rate){const[b,d,m,f,mel]=p.noty[i],now=this.ctx.currentTime,q=rnd(i*3+p.pan*71+m),jit=(q-.5)*(p.sk==='bici'?.005:.012)+(p.i%3)*.002;let t=T(p.t[i][0])+jit;if(f&F.priraz)t-=.07;t=Math.max(t,now+.001);const D=(p.t[i][1]-p.t[i][0])/rate;let G=p.Z.g*lin((f&F.akcent?1.5:0)+(f&F.marcato?2:0)+(mel?2.5:0)+(q-.5)*.8);
+  if(p.zv==='bici'){let k=BICI[m]||'wb',v=dynV(p.dyn,b)+(f&(F.akcent|F.marcato)?1.5:0),x=k,Zb=p.Z.m;if(f&F.vir){const R=k==='sn'?'snR':k==='tm'?'tmR':/^(cr|sus|rd|ho|hh)/.test(k)?'cyR':null;if(R&&Zb[R]){const z=Zb[R],e=this.zni(p,z,t,1,0);e.g.gain.setValueAtTime(0,t);e.g.gain.linearRampToValueAtTime(p.Z.g*lin((BDB[k]||-8)+2),t+.03);e.n.start(t,z.o);this.akt.add({...e,od:t,do:p.t[i][1],rel:.05});return}
+    const n=Math.max(1,Math.round(D/.085));for(let j=0;j<n;j++)this.rana(p,k==='bd'?'bd1':k,t+j*D/n,G*lin((BDB[k]||-8)-5),k);return}
+   if(k==='sn')x=v>-1.5?'sn3':v>-4.5?'sn2':'sn1';if(k==='bd')x=v>-3.5?'bd2':'bd1';if(k==='cr'&&v<-4)x='cr1';this.rana(p,x,t,G*lin(BDB[k]??-8),k,k==='cr'&&D<.6?D*2.2:0);return}
+  const Z=p.Z.z;let zi=0,best=99,z2=0,b2=99;Z.forEach((z,j)=>{const e=Math.abs(z.k-(m+p.pos))+(z.k<m+p.pos?.1:0);if(e<best){b2=best;z2=zi;best=e;zi=j}else if(e<b2){b2=e;z2=j}});if(p.i%2&&b2<4)zi=z2;const z=Z[zi],det=[0,4,-4,6,-6][p.i%5]+(q-.5)*4,r=Math.pow(2,(m-z.k+det/100)/12);
+  const leg=(f&F.vazZ)&&z.le,e=this.zni(p,z,t,r),g=e.g.gain;
+  const st=f&F.stac;let hr=st?Math.max(.09,Math.min(D*.55,.34)):(f&F.vaz)?D+.025:f&F.priraz?.09:f&F.tenuto?D-.012:D-Math.max(.014,Math.min(.06,D*.09));if(p.zv==='klavir'||p.zv==='kytara'||p.zv==='zvonkohra')hr=Math.max(hr,p.zv==='zvonkohra'?1:.12);
+  const pre=z.le&&!leg?Math.min(.028,Math.max(0,t-now-.002)):0,t1=t-pre;g.setValueAtTime(0,t1);
+  if(leg){g.linearRampToValueAtTime(G,t1+.035);e.n.start(t1,z.o+.09*r)}else{const a=f&(F.akcent|F.marcato)?1.35:st?1.15:1.08;g.linearRampToValueAtTime(G*a,t1+.006);g.setTargetAtTime(G,t1+.07,.09);e.n.start(t1,z.o)}
+  if(f&F.pad&&e.n.detune&&D>.12){e.n.detune.setValueAtTime(0,t+D*.5);e.n.detune.linearRampToValueAtTime(-450,t+D)}
+  const rel=st?.03:leg||f&F.vaz?.035:p.zv==='zvonkohra'?.2:.03;if(!z.le){e.n.stop(t1+z.l/r);}
+  this.akt.add({...e,od:t1+(leg?.035:.006),do:p.t[i][0]+hr*rate,rel})}
+ rana(p,x,t,G,k,max){const z=p.Z.m[x]||p.Z.m[k];if(!z)return;const e=this.zni(p,z,t,1);e.g.gain.setValueAtTime(G,t);e.n.start(t,z.o,z.l);let h=t+z.l;if(max){e.g.gain.setTargetAtTime(0,t+Math.max(.4,max),.12);h=t+max+1}this.akt.add({...e,hotovo:h})}
+}
+/* celá nahrávka najednou (kontrola nebo WAV): await Prehravac.vykresli(banka, skladba, {tempo, zisky:[...]}) -> AudioBuffer */
+Prehravac.vykresli=async(banka,s,o={})=>{const OC=G.OfflineAudioContext||G.webkitOfflineAudioContext,sw=o.swing??s.swing,M=mapa(s,sw),r=o.tempo||1,od=o.od||0,az=Math.min(M.cas(M.tot),o.az||1e9),len=Math.ceil(((az-od)/r+2.6)*44100),c=new OC(2,len,44100),p=new Prehravac(c,banka);await p.skladba(s,sw);(o.zisky||[]).forEach((g,i)=>{if(p.party[i])p.party[i].ven.gain.value=g});p.rate=r;p.reset(od);
+ const k={t:.1,s:od,r,min:od},krok=1,dal=t=>{const sH=od+(t+krok+.5)*r;p.plan(Math.min(sH,az),k,sH>=az);for(const a of p.akt)if(a.hotovo&&a.hotovo<t)p.akt.delete(a);const n=t+krok;if(sH<az&&n<len/44100-.1)c.suspend(n).then(()=>{dal(n);c.resume()})};dal(0);return c.startRendering()};
+Prehravac.mapa=mapa;G.Prehravac=Prehravac;G.Banka=Banka;G.urciNastroj=urci;
+})(window);
+</script>
+<script>{
+const $=i=>document.getElementById(i),B64=u=>{const s=atob(u),a=new Uint8Array(s.length);for(let i=0;i<s.length;i++)a[i]=s.charCodeAt(i);return a};
+const nacti=async f=>{const V=window.VLOZENO;if(V&&V[f])return B64(V[f]);const r=await fetch(f);if(!r.ok)throw Error('Nejde načíst '+f);return new Uint8Array(await r.arrayBuffer())},njson=async f=>{const o=JSON.parse(new TextDecoder().decode(await nacti(f)));return o&&o.zamek?JSON.parse(new TextDecoder().decode(await odemkni(o.zamek))):o};
+// ===== zamčené skladby (web): AES-GCM, klíč z hesla přes PBKDF2 =====
+const ZK={k:null,p:null},cistH=s=>s.toLowerCase().replace(/[^a-z0-9]/g,''),desifruj=async(k,b)=>{const u=B64(b);return new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:u.slice(0,12)},k,u.slice(12)))};
+async function klicZ(h){const z=JSON.parse(new TextDecoder().decode(await nacti('zamek.json'))),m=await crypto.subtle.importKey('raw',new TextEncoder().encode(cistH(h)),'PBKDF2',false,['deriveKey']),k=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:B64(z.sul),iterations:z.kol},m,{name:'AES-GCM',length:256},false,['decrypt']);await desifruj(k,z.zkouska);return k}
+const zeptejSe=()=>ZK.p=ZK.p||new Promise((ok,ne)=>{const d=$('zam'),f=$('zamf');d.hidden=false;$('zamc').textContent='';$('heslo').focus();$('zamx').onclick=()=>{d.hidden=true;ZK.p=null;ne(Error('Tahle skladba je zamčená heslem.'))};f.onsubmit=async e=>{e.preventDefault();$('zamc').textContent='Ověřuju…';try{const k=await klicZ($('heslo').value);try{localStorage.setItem('kapela-heslo',cistH($('heslo').value))}catch(e){}d.hidden=true;ZK.k=k;ZK.p=null;ok(k)}catch(e){$('zamc').textContent='Heslo nesedí. Zkus to znovu.'}}});
+async function odemkni(b){if(!ZK.k){let h=null;try{h=localStorage.getItem('kapela-heslo')}catch(e){}if(h)try{ZK.k=await klicZ(h)}catch(e){try{localStorage.removeItem('kapela-heslo')}catch(q){}}if(!ZK.k)await zeptejSe()}return desifruj(ZK.k,b)}
+const LS={g(k){try{return JSON.parse(localStorage.getItem('kapela-'+k))}catch(e){return null}},s(k,v){try{localStorage.setItem('kapela-'+k,JSON.stringify(v))}catch(e){}}};
+const db=()=>new Promise((o,e)=>{const r=indexedDB.open('kapela',1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onsuccess=()=>o(r.result);r.onerror=()=>e(r.error)}),dbx=async(m,f)=>{const d=await db();return new Promise((o,e)=>{const r=f(d.transaction('s',m).objectStore('s'));r.onsuccess=()=>o(r.result);r.onerror=()=>e(r.error)})};
+const SK={zpev:'Zpěv',dreva:'Dřeva',zeste:'Žestě',rytmika:'Rytmika',bici:'Bicí'},root=document.documentElement;
+let seznam=[],ID=null,S=null,P=null,U=[],stav={},ctx=null,banka=new Banka(nacti),nacitam=0;
+const hlaska=t=>{$('hl').hidden=!t;$('hl').textContent=t||''};
+const barva=k=>{const e=document.createElement('i');e.style.color='var(--'+k+')';document.body.append(e);const c=getComputedStyle(e).color;e.remove();return c};
+const cislo=i=>S.cisla?S.cisla[i]:i+1,taktV=b=>{const T=S.takty;let a=0,z=T.length-1;while(z-a>1){const m=(a+z)>>1;T[m]<=b+1e-3?a=m:z=m}return a},mm=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+let M0=null;   // mapa času i bez zapnutého zvuku
+function kresli(){if(!S)return;const c=$('roll'),r=c.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1),W=c.width=r.width*d,H=c.height=r.height*d,x=c.getContext('2d'),D=M0.del;let lo=127,hi=0;S.party.forEach((p,i)=>{if(!p.bici)for(const n of p.noty){lo=Math.min(lo,n[2]);hi=Math.max(hi,n[2])}});
+ x.fillStyle='#ffffff14';S.znacky.forEach((z,i)=>{if(i%2){const a=M0.cas(z[0])/D*W,b=(S.znacky[i+1]?M0.cas(S.znacky[i+1][0]):D)/D*W;x.fillRect(a,0,b-a,H)}});const BR={zpev:'#ffd23c',dreva:'#7fe3e8',zeste:'#ffb3c6',rytmika:'#9be3a4',bici:'#ffffff'},h=Math.max(2*d,H*.86/(hi-lo+3));
+ S.party.forEach((p,i)=>{const a=slys(i);x.fillStyle=BR[U[i].sk];x.globalAlpha=a?(p.bici?.35:.85):.1;for(const n of p.noty){const t=M0.cas(n[0])/D*W,w=Math.max(1.2*d,(M0.cas(n[0]+n[1])-M0.cas(n[0]))/D*W-.6*d);if(p.bici)x.fillRect(t,H-(n[2]<37?5:n[2]<42?9:13)*d,1.4*d,3*d);else x.fillRect(t,H*.04+(hi-n[2])/(hi-lo+3)*H*.86,w,h)}});x.globalAlpha=1}
+function pasky(){document.querySelectorAll('.p').forEach(e=>{const i=+e.dataset.i,c=e.querySelector('canvas'),W=c.width=Math.max(200,c.clientWidth*Math.min(2,devicePixelRatio||1)),x=c.getContext('2d');c.height=24;x.fillStyle=barva(U[i].sk);const p=S.party[i];for(const n of p.noty){const a=M0.cas(n[0])/M0.del*W,v=.35+.65*Math.max(0,Math.min(1,(dyn(p.dyn,n[0])+12)/13));x.fillRect(a,24-24*v,Math.max(1.5,(M0.cas(n[0]+n[1])-M0.cas(n[0]))/M0.del*W),24*v)}})}
+const dyn=(d,b)=>{let v=-3;for(const q of d){if(q[0]>b+.01)break;v=q[1]}return v};
+const ms=i=>stav.mix[i]||(stav.mix[i]={v:100,m:0,s:0}),slys=i=>{const m=ms(i);return S.party.some((_,j)=>ms(j).s)?!!m.s&&!m.m:!m.m};
+const uloz=()=>{};   // nastavení pultu se schválně nepamatuje
+function mix(){S.party.forEach((p,i)=>{const m=ms(i),a=slys(i),e=document.querySelector('.p[data-i="'+i+'"]');if(P&&P.s===S)P.hlas(i,a?Math.pow(m.v/100,2):0);if(e){e.classList.toggle('nic',!a);e.querySelector('.m').setAttribute('aria-pressed',!!m.m);e.querySelector('.s').setAttribute('aria-pressed',!!m.s);const r=e.querySelector('input');r.value=m.v;r.style.setProperty('--h',m.v/2+'%');e.querySelector('output').textContent=m.v+' %'}});uloz();clearTimeout(mix.t);mix.t=setTimeout(kresli,120)}
+function pult(){const el=$('pult');el.textContent='';for(const k in SK){const I=S.party.map((_,i)=>i).filter(i=>U[i].sk===k);if(!I.length)continue;const s=document.createElement('section');s.style.setProperty('--c','var(--'+k+')');s.innerHTML='<div class="gr"><h2>'+SK[k]+'</h2><button class="gm">Vypnout</button><button class="gs">Jen tyhle</button></div>';
+  s.querySelector('.gm').onclick=()=>{const v=I.every(i=>ms(i).m)?0:1;I.forEach(i=>ms(i).m=v);s.querySelector('.gm').textContent=v?'Zapnout':'Vypnout';mix()};s.querySelector('.gs').onclick=()=>{const v=I.every(i=>ms(i).s)&&S.party.every((_,j)=>I.includes(j)||!ms(j).s)?0:1;S.party.forEach((_,j)=>ms(j).s=v&&I.includes(j)?1:0);if(v)I.forEach(i=>ms(i).m=0);mix()};if(I.every(i=>ms(i).m))s.querySelector('.gm').textContent='Zapnout';
+  for(const i of I){const e=document.createElement('div');e.className='p';e.dataset.i=i;e.innerHTML='<h3></h3><output></output><button class="m" title="Vypnout">Vyp</button><button class="s" title="Hrát jen tenhle part">Sólo</button><input type="range" min="0" max="200" step="5"><div class="st"><canvas></canvas></div>';const j=S.party[i].jm;e.querySelector('h3').textContent=j;e.querySelector('h3').title='Ukázat noty';e.querySelector('h3').onclick=()=>{const k=(NT.J||[]).indexOf(j);if(k>=0){ukazPart(k);scrollTo({top:0,behavior:'smooth'})}};const r=e.querySelector('input');r.id='hl'+i;r.setAttribute('aria-label','Hlasitost: '+j);r.oninput=()=>{let v=+r.value;if(Math.abs(v-100)<6)v=100;ms(i).v=v;mix()};e.querySelector('.m').setAttribute('aria-label','Vypnout '+j);e.querySelector('.s').setAttribute('aria-label','Sólo '+j);e.querySelector('.m').onclick=()=>{ms(i).m^=1;if(ms(i).m)ms(i).s=0;mix()};e.querySelector('.s').onclick=()=>{ms(i).s^=1;if(ms(i).s)ms(i).m=0;mix()};s.append(e)}el.append(s)}}
+function tempo(v){v=Math.max(40,Math.min(140,Math.round(v)));stav.t=v;$('tempo').value=v;$('tempo').style.setProperty('--h',(v-40)+'%');if(P)P.tempo(v/100);uloz();ukaz(true)}
+let pozice=0,posl=-1;const sekund=()=>P&&P.s===S?P.sek():pozice;
+function skoc(s){pozice=Math.max(0,Math.min(s,M0.del-.02));if(P&&P.s===S)P.skoc(pozice);ukaz(true)}
+function ukaz(n){if(!S)return;posun(n);const s=sekund(),b=M0.doba(s),k=s/M0.del*100;$('kur').style.left=k+'%';if(!n&&Math.abs(k-posl)<.02)return;posl=k;$('pult').style.setProperty('--k',k.toFixed(2));const t=taktV(b);let z=-1;S.znacky.forEach((q,i)=>{if(q[0]<=b+.01)z=i});$('takt').textContent='Takt '+cislo(t)+(z>=0?' · '+S.znacky[z][1]:'');const r=stav.t/100;$('cas').textContent=mm(s/r)+' z '+mm(M0.del/r);$('to').innerHTML=stav.t+' %<small>'+'♩ = '+Math.round(M0.bpm(b)*r)+'</small>';
+ const e=$('zn').children;if(ukaz.z!==z||n){ukaz.z=z;for(let i=0;i<e.length;i++)e[i].classList.toggle('je',i===z);if(z>=0){const c=e[z],o=$('zn');o.scrollLeft=c.offsetLeft-o.offsetLeft-o.clientWidth/2+c.offsetWidth/2}}
+ const hr=P&&P.hraje;document.querySelectorAll('.p').forEach(q=>{let a=false;if(hr&&!q.classList.contains('nic')){const N=S.party[+q.dataset.i].noty;let i=0,j=N.length;while(i<j){const m=(i+j)>>1;N[m][0]<=b+.02?i=m+1:j=m}for(let y=i-1;y>=0&&y>i-6;y--)if(N[y][0]+Math.max(N[y][1],.2)>b)a=true}q.classList.toggle('zni',a)})}
+function smycka(){const z=stav.sm;$('smy').setAttribute('aria-pressed',!!z);$('smr').hidden=!z;$('smv').hidden=!z;let r=null;if(z){const n=S.takty.length-1;z[0]=Math.max(0,Math.min(n-1,z[0]));z[1]=Math.max(z[0],Math.min(n-1,z[1]));$('od').value=z[0]+1;$('do').value=z[1]+1;r=[M0.cas(S.takty[z[0]]),z[1]===n-1?M0.del:M0.cas(S.takty[z[1]+1])];$('smv').style.left=r[0]/M0.del*100+'%';$('smv').style.width=(r[1]-r[0])/M0.del*100+'%'}smycka.r=r;if(P)P.sm=r;uloz()}
+const usek=()=>{const t=taktV(M0.doba(sekund())),z=S.znacky.map(q=>taktV(q[0]));let a=0,b=S.takty.length-2;for(const q of z){if(q<=t)a=q;else{b=q-1;break}}return[a,b]};
+function mapuj(){const s=!!stav.sw,M=mapaS(S,s);M0={cas:M.cas,doba:M.doba,bpm:M.bpm,del:M.cas(M.tot)}}
+const mapaS=(s,sw)=>Prehravac.mapa(s,sw);
+async function otevri(id,data){if(P)P.stop();$('hraj').disabled=true;$('takt').textContent='Načítám…';try{const q=seznam.find(x=>x.id===id)||seznam[0];const d=data||(q.vl?await dbx('readonly',o=>o.get(q.id)):await njson('skladby/'+q.id+'.json'));if(!d)throw Error('Skladba není uložená.');ID=q.id;S=d;LS.s('posledni',ID);$('skladba').value=ID;const se={};U=S.party.map(p=>urciNastroj(p,se));stav=Object.assign({t:q.tempo||100,mix:{},sm:null,sw:!!S.swing});NT.zn=false;$('znj').setAttribute('aria-pressed',false);for(const k of['met','odp'])$(k).setAttribute('aria-pressed',false);if(P){P.metro=false;P.odpocet=false}   // skladba se vždy otevře ve výchozím stavu
+  pozice=0;posl=-1;mapuj();
+  $('zn').textContent='';S.znacky.forEach(z=>{const b=document.createElement('button');b.textContent=z[1];b.onclick=()=>{skoc(M0.cas(z[0]));if(stav.sm){stav.sm=usek();smycka()}};$('zn').append(b)});$('zn').hidden=!S.znacky.length;$('swi').setAttribute('aria-pressed',!!stav.sw);$('smaz').hidden=!q.vl;pult();mix();pasky();smycka();tempo(stav.t);$('hraj').disabled=false;novNoty();const nz=S.party.filter((_,i)=>U[i].nezn).map(p=>p.jm);hlaska(nz.length?'Tyhle nástroje neznám, hraje je lesní roh: '+nz.join(', ')+'.':'')}catch(e){const v=seznam.find(x=>x.id!==id&&!x.zamek);if(/zamčená/.test(e.message)&&(ID||v)){const z=ID||v.id;$('skladba').value=z;if(ID)otevri(z,S);else otevri(z);return}$('takt').textContent='Nepovedlo se';hlaska(e.message);console.error(e)}}
+async function hraj(){if(P&&P.hraje){pozice=P.sek();P.stop();return}if(nacitam)return;
+ if(!ctx){ctx=new(window.AudioContext||window.webkitAudioContext)({latencyHint:'playback'});try{navigator.audioSession.type='playback'}catch(e){}}const rs=ctx.resume();
+ if(!P){P=new Prehravac(ctx,banka);P.zmena=k=>{const h=P.hraje;$('ik').setAttribute('d',h?'M6 4h4v16H6zM14 4h4v16h-4z':'M7 4l14 8-14 8z');$('hraj').setAttribute('aria-label',h?'Pauza':'Přehrát');if(k===true)pozice=0;ukaz(true)}}
+ if(P.s!==S){nacitam=1;const s=S;$('hraj').disabled=true;try{const poz=pozice;await P.skladba(s,!!stav.sw,h=>{$('takt').textContent='Zvuky '+Math.round(h*100)+' %'});P.pozS=poz}catch(e){hlaska('Zvuky se nepodařilo načíst: '+e.message);P.s=null;console.error(e);return}finally{nacitam=0;$('hraj').disabled=false}if(S!==s){P.s=null;return}mix();P.sm=smycka.r}
+ P.metro=$('met').getAttribute('aria-pressed')==='true';P.odpocet=$('odp').getAttribute('aria-pressed')==='true';P.tempo(stav.t/100);if(P.sm){const s=P.sek();if(s<P.sm[0]-.01||s>=P.sm[1]-.05)P.pozS=P.sm[0]}await rs;await P.hraj()}
+
+// ===== běžící noty =====
+const NT={v:-1,zn:false,d:null,o:null,dl:new Map,url:{},px:0,pw:0,tah:null,kl:0};
+const gunz=async u=>new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()),ngz=async f=>gunz(B64((await njson(f)).gz)),txt=u=>new TextDecoder().decode(u);
+let dela=null;const delnik=()=>dela=dela||(async()=>{const k=txt(await nacti('sazba/verovio.js'))+'\n;'+$('kod-sazby').textContent+`
+;let ok=new Promise(r=>{const M=self.verovio.module;if(M.calledRun)r();else M.onRuntimeInitialized=r}),tk;onmessage=async e=>{const{n,x,i,z}=e.data;try{await ok;tk=tk||new self.verovio.toolkit();postMessage({n,d:Sazba.vysazej(tk,x,i,z)})}catch(er){postMessage({n,e:String(er&&er.message||er)})}}`;const w=new Worker(URL.createObjectURL(new Blob([k],{type:'text/javascript'}))),C={};let n=0;w.onmessage=e=>{const q=C[e.data.n];delete C[e.data.n];e.data.e?q[1](Error(e.data.e)):q[0](e.data.d)};w.onerror=e=>{for(const k in C)C[k][1](Error(e.message||'Sazba not tu nejde spustit.'));dela=null};return(x,i,z)=>new Promise((o,e)=>{C[++n]=[o,e];w.postMessage({n,x,i,z})})})();
+const XM={},xmlSkladby=async id=>{if(XM[id])return XM[id];const q=seznam.find(s=>s.id===id);const x=q&&q.vl?await dbx('readonly',o=>o.get(id+'|xml')).catch(()=>null):txt(await ngz('noty/'+id+'.xml.json'));if(!x)throw Error('K téhle skladbě nejsou uložené noty. Otevři soubor znovu.');return XM[id]=x};
+const zpr=t=>{$('zpr').hidden=!t;$('zpr').textContent=t||'';$('papir').style.visibility=t?'hidden':''};
+const SZ={};async function noty(){const id=ID,v=NT.v,zn=NT.zn,k=id+'|'+v+'|'+zn;NT.k=k;let d=SZ[k];if(!d){zpr(v<0&&!zn?'Načítám noty…':'Sázím noty…');try{const q=seznam.find(s=>s.id===id);if(v<0&&!zn&&!(q&&q.vl))d=JSON.parse(txt(await ngz('noty/'+id+'.cela.json')));else d=await(await delnik())(await xmlSkladby(id),v,zn);const K=Object.keys(SZ);if(K.length>5)delete SZ[K[0]];SZ[k]=d}catch(e){console.error(e);if(NT.k===k){NT.d=null;zpr('Noty se nepodařilo ukázat. '+e.message)}return}}
+ if(NT.k!==k)return;NT.d=d;zpr('');velikost()}
+const ST='<style>path,ellipse,polygon,polyline,rect{stroke:#160910}g.tempo,g.reh,g.ending{font-weight:bold}g.dir,g.mNum{font-style:italic;fill:#7d0c2c}text{font-family:"Times New Roman",Times,serif}</style>';
+const svgU=(d,x,w,h,vnitrek)=>URL.createObjectURL(new Blob(['<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+x+' '+(-d.oy)+' '+w+' '+d.H+'" width="'+(w*NT.m)+'" height="'+h+'" fill="#160910" color="#160910">'+ST+d.defs+vnitrek+'</svg>'],{type:'image/svg+xml'}));
+const zoomK=()=>'zoom'+(NT.v<0?'c':'p');
+function velikost(){const d=NT.d;if(!d)return;for(const[,e]of NT.dl){URL.revokeObjectURL(e.src);e.remove()}NT.dl.clear();const z=LS.g(zoomK())||100,uzke=innerWidth<620;NT.m=(NT.v<0?(uzke?.034:.036):(uzke?.066:.08))*z/100;const h=Math.round(d.H*NT.m),box=$('listy').clientHeight;NT.top=Math.max(0,(box-h)/2);$('papir').style.height=Math.max(h,box)+'px';NT.h=h;NT.pk=null;panel(0);posun(true)}
+function panel(w){const d=NT.d,kt=[];let n=0;for(const z of d.zm){if(z[0]>w)break;const q=kt[z[1]]=kt[z[1]]||[null,null];if(z[2])q[0]=z[2];if(z[3])q[1]=z[3];n++}if(NT.pk===n)return;NT.pk=n;let mk=0;kt.forEach(q=>{if(q&&q[1])mk=Math.max(mk,q[1].length)});const W=780+mk*200,jw=NT.v<0?(innerWidth<620?74:150):0;let s='';d.os.forEach((y,i)=>{for(const q of y)s+='<path d="M0 '+q+' H'+W+'" stroke-width="14"/>';const q=kt[i];if(q){const u=(a,x)=>a.map(g=>'<use href="'+g[0]+'" transform="translate('+(g[1]+x)+','+g[2]+') scale('+g[3]+')"/>').join('');if(q[0])s+=u(q[0],90);if(q[1])s+=u(q[1],700)}});
+ const p=$('pan');p.textContent='';const im=new Image;im.alt='';im.src=svgU(d,0,W,NT.h,s);im.style.cssText='top:'+NT.top+'px;width:'+W*NT.m+'px;height:'+NT.h+'px';p.append(im);NT.pw=jw+W*NT.m+6;p.style.width=NT.pw+'px';if(jw)d.os.forEach((y,i)=>{const b=document.createElement('b'),j=d.jm[i]||['',''];b.textContent=innerWidth<620?j[1]:j[0];b.title=j[0];b.style.width=jw-12+'px';b.style.top=NT.top+((y[0]+y[y.length-1])/2+d.oy)*NT.m+'px';p.append(b)})}
+const psany=t=>S.cisla?S.cisla[t]-1:t;
+function xDoby(b){const t=taktV(b),d=NT.d,m=d.takty[Math.min(d.takty.length-1,psany(t))],o=b-S.takty[t],l=S.takty[t+1]-S.takty[t],plyn=m[0]+(m[1]-m[0])*Math.min(1,o/l);const L=m[2];let a=[0,L.length&&L[0][0]<.01?L[0][1]:Math.min(m[0]+500,L.length?L[0][1]:1e9)],z=[l,m[1]];for(const q of L){if(q[0]<=o+1e-3)a=q;else{z=q;break}}const pr=a[1]+(z[1]-a[1])*(z[0]>a[0]?Math.min(1,(o-a[0])/(z[0]-a[0])):0);return[plyn,pr,m]}
+function posun(vse){const d=NT.d;if(!d||!S)return;const b=M0.doba(sekund()),W=$('listy').clientWidth;panel(psany(taktV(b)));let[pl,pr,m]=xDoby(b);const kde=NT.pw+(W-NT.pw)*.3,x0=d.takty[0][0];let L=pl*NT.m-kde;if(NT.tah!=null)L=NT.tah;L=Math.max(L,x0*NT.m-NT.pw+4);NT.L=L;$('pasn').style.transform='translate3d('+(-L).toFixed(2)+'px,0,0)';$('uk').style.transform='translate3d('+(pr*NT.m-L+5).toFixed(2)+'px,0,0)';$('uk').style.visibility=pr*NT.m-L<NT.pw-6?'hidden':'';const T=$('tkt');if(NT.tm!==m||vse){NT.tm=m;T.style.left=m[0]*NT.m+'px';T.style.width=(m[1]-m[0])*NT.m+'px'}
+ const od=(L-W*.6)/NT.m,az=(L+W*2)/NT.m;d.D.forEach((q,i)=>{const v=q[1]>od&&q[0]<az;if(v&&!NT.dl.has(i)){const e=new Image;e.alt='';e.decoding='async';const w=q[1]-q[0];e.src=svgU(d,q[0],w,NT.h,q[2]);e.style.cssText='left:'+q[0]*NT.m+'px;top:'+NT.top+'px;width:'+(w*NT.m+.5)+'px;height:'+NT.h+'px';$('pasn').append(e);NT.dl.set(i,e)}else if(!v&&NT.dl.has(i)&&(q[1]<od-W/NT.m||q[0]>az+W/NT.m)){const e=NT.dl.get(i);URL.revokeObjectURL(e.src);e.remove();NT.dl.delete(i)}})}
+function dobaX(x){const d=NT.d,b0=M0.doba(sekund()),t0=taktV(b0);let w=d.takty.findIndex(m=>x<m[1]);if(w<0)w=d.takty.length-1;let t=-1;for(let i=0;i<S.takty.length-1;i++)if(psany(i)===w&&(t<0||Math.abs(i-t0)<Math.abs(t-t0)))t=i;if(t<0)return b0;const m=d.takty[w],l=S.takty[t+1]-S.takty[t];let o=0;for(const q of m[2])if(q[1]<=x+120)o=q[0];return S.takty[t]+Math.min(o,l-.01)}
+{const l=$('listy');let p=null;l.addEventListener('pointerdown',e=>{if(!NT.d||e.button)return;p={x:e.clientX,y:e.clientY,L:NT.L,h:0}});l.addEventListener('pointermove',e=>{if(!p)return;const dx=e.clientX-p.x;if(!p.h&&Math.abs(dx)>7&&Math.abs(dx)>Math.abs(e.clientY-p.y)){p.h=1;try{l.setPointerCapture(e.pointerId)}catch(q){}}if(p.h){NT.tah=p.L-dx;posun()}});const kon=(e,zr)=>{if(!p)return;const h=p.h;p=null;if(h){const W=l.clientWidth,x=(NT.L+NT.pw+(W-NT.pw)*.3)/NT.m;NT.tah=null;if(!zr)skoc(M0.cas(dobaX(x)))}else if(!zr&&Math.abs(e.clientX-l.getBoundingClientRect().left)>NT.pw)skoc(M0.cas(dobaX((e.clientX-l.getBoundingClientRect().left+NT.L)/NT.m)));posun()};l.addEventListener('pointerup',e=>kon(e));l.addEventListener('pointercancel',e=>kon(e,1))}
+function nabidkaNot(jm){const s=$('nast');s.textContent='';const o=(v,t)=>{const e=document.createElement('option');e.value=v;e.textContent=t;s.append(e)};o(-1,'Celá partitura');jm.forEach((j,i)=>o(i,j));if(NT.v>=jm.length)NT.v=-1;s.value=NT.v}
+async function novNoty(){NT.d=null;NT.v=stav.nt??-1;let J=S.party.map(p=>p.jm);nabidkaNot(J);$('nast').disabled=true;const id=ID;try{const x=await xmlSkladby(id);if(ID!==id)return;J=[...x.matchAll(/<score-part id=.*?<part-name\b[^>]*>([^<]*)</g)].map(m=>{const t=document.createElement('textarea');t.innerHTML=m[1];return t.value.replace(/\s+/g,' ')});nabidkaNot(J);NT.J=J;$('nast').disabled=false}catch(e){}if(ID===id)noty()}
+const ukazPart=v=>{NT.v=v;stav.nt=v;$('nast').value=v;uloz();$('listy').scrollTop=0;noty()};
+$('nast').onchange=e=>ukazPart(+e.target.value);$('znj').onclick=()=>{NT.zn=!NT.zn;$('znj').setAttribute('aria-pressed',NT.zn);noty()};
+const zoom=k=>{const v=Math.max(40,Math.min(260,Math.round((LS.g(zoomK())||100)*k)));LS.s(zoomK(),v);velikost()};$('zm').onclick=()=>zoom(1/1.2);$('zv').onclick=()=>zoom(1.2);
+$('cel').onclick=()=>{const v=document.body.classList.toggle('cele');$('cel').setAttribute('aria-pressed',v);$('cel').textContent=v?'Zpět k pultu':'Jen noty';scrollTo(0,0);velikost()};
+// .mscz otevřený v prohlížeči -> MusicXML přes MuseScore (webmscore), stáhne se až když je potřeba
+let WM=null;const mscore=()=>WM=WM||(async()=>{const j=await njson('sazba/webmscore.json'),U=async(k,t)=>URL.createObjectURL(new Blob([await gunz(B64(j[k]))],{type:t})),w=await U('wasm','application/wasm'),d=await U('data','application/octet-stream'),m=await U('mem','application/wasm');let k=txt(await gunz(B64(j.js))).replace(/__WASM__/g,w).replace(/__DATA__/g,d).replace(/__MEM__/g,m);const e=document.createElement('script');e.textContent=k;document.head.append(e);await window.WebMscore.ready;return window.WebMscore})();
+async function doXml(jm,u8){if(u8[0]===0x50||/\.mscx$/i.test(jm)){const p=jm.split('.').pop().toLowerCase();if(/^msc[zx]$/.test(p)){const W=await mscore(),s=await W.load(p,u8,[],true),x=await s.saveXml();try{s.destroy()}catch(e){}return Sazba.cisti(x)}return Sazba.cisti(await Noty.textXml(u8))}return Sazba.cisti(new TextDecoder().decode(u8))}
+$('hraj').onclick=hraj;$('zpet').onclick=()=>skoc(stav.sm?smycka.r[0]:0);
+$('tempo').oninput=e=>tempo(+e.target.value);$('tm').onclick=()=>tempo(stav.t-5);$('tp').onclick=()=>tempo(stav.t+5);
+$('smy').onclick=()=>{stav.sm=stav.sm?null:usek();smycka();if(stav.sm&&P&&P.hraje&&(P.sek()<smycka.r[0]||P.sek()>smycka.r[1]))skoc(smycka.r[0])};
+for(const k of['od','do'])$(k).onchange=()=>{const a=(parseInt($('od').value)||1)-1,b=(parseInt($('do').value)||1)-1;stav.sm=[a,Math.max(a,b)];smycka();const s=sekund();if(s<smycka.r[0]||s>smycka.r[1])skoc(smycka.r[0])};
+const pre=(i,f)=>$(i).onclick=()=>{const v=$(i).getAttribute('aria-pressed')!=='true';$(i).setAttribute('aria-pressed',v);f(v)};
+pre('met',v=>{if(P)P.metro=v});pre('odp',v=>{if(P)P.odpocet=v});pre('swi',v=>{const b=M0.doba(sekund());stav.sw=v;mapuj();pozice=M0.cas(b);if(P&&P.s===S)P.swing(v);smycka();uloz();kresli()});
+try{for(const k of Object.keys(localStorage))if(/^kapela-(s-|met$|odp$)/.test(k))localStorage.removeItem(k)}catch(e){}
+const tahni=(el,f)=>{let d=0;el.addEventListener('click',e=>{const r=el.getBoundingClientRect();f((e.clientX-r.left)/r.width)})};tahni($('pas'),x=>skoc(x*M0.del));$('pult').addEventListener('click',e=>{const c=e.target.closest('.st');if(c){const r=c.getBoundingClientRect();skoc((e.clientX-r.left)/r.width*M0.del)}});
+$('vych').onclick=()=>{stav.mix={};pult();mix();pasky();tempo((seznam.find(x=>x.id===ID)||{}).tempo||100)};
+$('smaz').onclick=async()=>{const i=ID;await dbx('readwrite',o=>o.delete(i));await dbx('readwrite',o=>o.delete(i+'|xml'));seznam=seznam.filter(x=>x.id!==i);LS.s('vlastni',seznam.filter(x=>x.vl));nabidka();otevri(seznam[0].id)};
+$('skladba').onchange=e=>otevri(e.target.value);
+function nabidka(){const s=$('skladba');s.textContent='';for(const q of seznam){const o=document.createElement('option');o.value=q.id;o.textContent=q.nazev+(q.zamek?' · heslo':'');s.append(o)}}
+async function soubor(f){if(!f)return;hlaska('Čtu noty…');try{const d=await Noty.nacti(f.name,new Uint8Array(await f.arrayBuffer()));if(!d.party.length)throw Error('V souboru nejsou žádné noty.');const n=f.name.replace(/\.[^.]+$/,''),id='v-'+n.normalize('NFKD').replace(/[^\w]+/g,'-').toLowerCase();seznam=seznam.filter(x=>x.id!==id);seznam.push({id,nazev:n,vl:1});nabidka();let ok=1;delete XM[id];for(const k in SZ)if(k.startsWith(id+'|'))delete SZ[k];$('takt').textContent='Čtu noty…';zpr('Připravuju noty…');try{XM[id]=await Promise.race([doXml(f.name,new Uint8Array(await f.arrayBuffer())),new Promise((_,e)=>setTimeout(()=>e(Error('Převod not trval moc dlouho.')),90000))])}catch(e){console.error(e)}try{if(XM[id])await dbx('readwrite',o=>o.put(XM[id],id+'|xml'));await dbx('readwrite',o=>o.put(d,id));LS.s('vlastni',seznam.filter(x=>x.vl))}catch(e){ok=0}await otevri(id,d);if(!ok)hlaska('Skladba hraje, ale prohlížeč ji neuložil. Příště ji otevři znovu.')}catch(e){hlaska('Tenhle soubor nejde otevřít. '+e.message)}}
+$('soubor').onchange=e=>{soubor(e.target.files[0]);e.target.value=''};addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e.preventDefault();soubor(e.dataTransfer.files[0])});
+addEventListener('keydown',e=>{if(e.code==='Space'&&!/INPUT|SELECT|BUTTON/.test(e.target.tagName)){e.preventDefault();hraj()}});
+const ro=new ResizeObserver(()=>{clearTimeout(ro.t);ro.t=setTimeout(()=>{kresli();if(S)pasky();velikost()},100)});ro.observe($('roll'));new MutationObserver(()=>S&&pasky()).observe(root,{attributes:true,attributeFilter:['data-theme']});
+const krok=()=>{if(P&&P.hraje)ukaz();requestAnimationFrame(krok)};requestAnimationFrame(krok);
+(async()=>{try{seznam=(await njson('skladby/seznam.json')).slice()}catch(e){console.error(e)}$('zpoz').hidden=!seznam.some(q=>q.zamek);seznam.push(...(LS.g('vlastni')||[]));nabidka();const l=LS.g('posledni');if(seznam.length)otevri(seznam.some(x=>x.id===l)?l:seznam[0].id);else{$('takt').textContent='Otevři noty';hlaska('Seznam je prázdný. Klepni nahoře na „Otevřít noty“ a vyber soubor z MuseScore.')}})();
+}</script></body></html>
